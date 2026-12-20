@@ -1,0 +1,50 @@
+kpi_id,variant_id,role,source,value,n
+KPI-001,legacy_views,report,delivery-performance-pipeline/sql/views.sql:53 ; delivery-performance-pipeline/powerbi/README.md:31,96427,96427
+KPI-002,legacy_views,report,delivery-performance-pipeline/sql/views.sql:11 ; delivery-performance-pipeline/powerbi/README.md:35,0.932684828938,96427
+KPI-002,legacy_report_py,report,delivery-performance-pipeline/src/dpp/report.py:32-33 ; delivery-performance-pipeline/src/dpp/report.py:71-74,0.932529118136,96160
+KPI-002,ops_simulated,report,simulated_legacy/ops_weekly_delivery_report.sql:19-25,0.918876334612,96470
+KPI-002,diag_timestamp_on_legacy_population,diagnostic,delivery-performance-pipeline/sql/views.sql:11 ; simulated_legacy/ops_weekly_delivery_report.sql:19-20,0.91928609207,96427
+KPI-003,legacy_views,report,delivery-performance-pipeline/sql/views.sql:42,0.067315171062,96427
+KPI-003,cs_simulated,report,simulated_legacy/customer_service_review_report.sql:12 ; simulated_legacy/customer_service_review_report.sql:40-45,0.0973759507978,98207
+KPI-004,legacy_dax,report,delivery-performance-pipeline/powerbi/README.md:33 ; delivery-performance-pipeline/sql/views.sql:52-53,6491,96427
+KPI-004,ops_simulated,report,simulated_legacy/ops_weekly_delivery_report.sql:17-18 ; simulated_legacy/ops_weekly_delivery_report.sql:30-35,7826,96470
+KPI-004,cs_simulated,report,simulated_legacy/customer_service_review_report.sql:12 ; simulated_legacy/customer_service_review_report.sql:35-38,9563,98207
+KPI-004,diag_cs_delivered_late_part,diagnostic,simulated_legacy/customer_service_review_report.sql:35 ; simulated_legacy/customer_service_review_report.sql:45,7826,98207
+KPI-005,legacy_views,report,delivery-performance-pipeline/src/dpp/transform.py:79 ; delivery-performance-pipeline/powerbi/README.md:39,12.4913891255,96427
+KPI-005,ops_simulated,report,simulated_legacy/ops_weekly_delivery_report.sql:21-25,12.4968487613,96470
+KPI-005,diag_datediff_on_legacy_population,diagnostic,delivery-performance-pipeline/src/dpp/transform.py:79 ; simulated_legacy/ops_weekly_delivery_report.sql:21,12.429993674,96427
+KPI-006,legacy_views,report,delivery-performance-pipeline/powerbi/README.md:37 ; delivery-performance-pipeline/sql/views.sql:12,23.7334370045,96427
+KPI-006,legacy_report_py,report,delivery-performance-pipeline/sql/views.sql:56 ; delivery-performance-pipeline/src/dpp/report.py:79,23.2065194722,96427
+KPI-007,legacy_dax,report,delivery-performance-pipeline/powerbi/README.md:41,11.2420478791,96427
+KPI-008,legacy_definition,report,delivery-performance-pipeline/src/dpp/transform.py:84-85,9.81944230473,6491
+KPI-008,ops_simulated,report,simulated_legacy/ops_weekly_delivery_report.sql:30-35,8.86685407616,7826
+KPI-009,legacy_views,report,delivery-performance-pipeline/src/dpp/transform.py:80 ; delivery-performance-pipeline/src/dpp/quality.py:35-40 ; delivery-performance-pipeline/powerbi/README.md:43,2.85111676641,95062
+KPI-009,ops_simulated,report,simulated_legacy/ops_weekly_delivery_report.sql:22-25,3.21391327784,96469
+KPI-009,diag_purchase_start_on_legacy_population,diagnostic,delivery-performance-pipeline/src/dpp/transform.py:80 ; simulated_legacy/ops_weekly_delivery_report.sql:22,3.22527782411,96426
+KPI-010,legacy_views,report,delivery-performance-pipeline/src/dpp/transform.py:81 ; delivery-performance-pipeline/sql/views.sql:44 ; delivery-performance-pipeline/powerbi/README.md:45,9.26868741898,96403
+KPI-011,ops_simulated,report,simulated_legacy/ops_weekly_delivery_report.sql:38-46,0.906483275912,111456
+KPI-012,legacy_views,report,delivery-performance-pipeline/sql/views.sql:31 ; delivery-performance-pipeline/powerbi/README.md:47,9.54808715959,96427
+KPI-014,legacy_views,report,delivery-performance-pipeline/sql/views.sql:14,2196881.44,96427
+KPI-021,legacy_views,report,delivery-performance-pipeline/sql/views.sql:84-87 ; delivery-performance-pipeline/src/dpp/quality.py:21-46,1919,1911
+KPI-013,finance_simulated,report,simulated_legacy/finance_monthly_revenue_report.sql:18-22,0.166077737308,112086
+KPI-013,sales_simulated,report,simulated_legacy/sales_dashboard_extract.sql:26-28,0.142134122686,112650
+KPI-013,diag_sales_formula_on_finance_population,diagnostic,simulated_legacy/finance_monthly_revenue_report.sql:21-22 ; simulated_legacy/sales_dashboard_extract.sql:26,0.142424241536,112086
+KPI-015,finance_simulated,report,simulated_legacy/finance_monthly_revenue_report.sql:16-22,15733572.43,98185
+KPI-015,sales_simulated,report,simulated_legacy/sales_dashboard_extract.sql:24-28,13591643.7,98666
+KPI-015,diag_price_only_on_finance_population,diagnostic,simulated_legacy/finance_monthly_revenue_report.sql:21-22 ; simulated_legacy/sales_dashboard_extract.sql:24,13492730.31,98185
+KPI-016,finance_simulated,report,simulated_legacy/finance_monthly_revenue_report.sql:17-22,140.370540745,112086
+KPI-016,sales_simulated,report,simulated_legacy/sales_dashboard_extract.sql:25-28,137.754076379,98666
+KPI-016,diag_order_grain_on_finance_population,diagnostic,simulated_legacy/finance_monthly_revenue_report.sql:16-17 ; simulated_legacy/sales_dashboard_extract.sql:25,160.244155726,98185
+KPI-017,sales_simulated,report,simulated_legacy/sales_dashboard_extract.sql:15-17,99441,99441
+KPI-017,finance_simulated,report,simulated_legacy/finance_monthly_revenue_report.sql:15-22,98185,98185
+KPI-017,ops_simulated,report,simulated_legacy/ops_weekly_delivery_report.sql:51-53,99281,99281
+KPI-017,diag_max_monthly_shift_purchase_vs_approval,diagnostic,simulated_legacy/sales_dashboard_extract.sql:13-14 ; simulated_legacy/finance_monthly_revenue_report.sql:13-14,194,1684
+KPI-018,finance_simulated,report,simulated_legacy/finance_monthly_revenue_report.sql:30-31,0.00628513389849,99441
+KPI-018,cs_simulated,report,simulated_legacy/customer_service_review_report.sql:50-52,0.0124093683692,99441
+KPI-019,legacy_dax,report,delivery-performance-pipeline/src/dpp/transform.py:87-88 ; delivery-performance-pipeline/powerbi/README.md:49,4.15665271151,95783
+KPI-019,cs_simulated,report,simulated_legacy/customer_service_review_report.sql:16-18,4.08642062404,99224
+KPI-019,diag_review_rows_delivered_only,diagnostic,simulated_legacy/customer_service_review_report.sql:16-18 ; delivery-performance-pipeline/src/dpp/transform.py:59,4.15571652432,96361
+KPI-020,legacy_views_late,report,delivery-performance-pipeline/sql/views.sql:61-81 ; delivery-performance-pipeline/src/dpp/transform.py:84-85,2.26711356467,6340
+KPI-020,cs_simulated_late,report,simulated_legacy/customer_service_review_report.sql:21-31,2.56649350649,7700
+KPI-020,legacy_views_on_time,report,delivery-performance-pipeline/sql/views.sql:61-81,4.29058916479,89443
+KPI-020,cs_simulated_on_time,report,simulated_legacy/customer_service_review_report.sql:21-31,4.29371820469,88653

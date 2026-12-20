@@ -1,0 +1,8 @@
+rule_name,dq_action,orders
+carrier_before_approval,null:handling_days,1350
+missing_location,null:distance_km,479
+transit_too_long,reject,43
+delivered_before_carrier,null:last_mile_days,23
+missing_approved_date,null:handling_days,14
+missing_delivered_date,reject,8
+missing_carrier_date,"null:handling_days,last_mile_days",2
