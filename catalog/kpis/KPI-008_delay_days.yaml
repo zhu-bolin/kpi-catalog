@@ -1,0 +1,47 @@
+id: KPI-008
+name: Delay days (late shipments)
+definition: For a late shipment, how many calendar days after the promised date it arrived. Reported as
+  an average over late shipments.
+formula:
+  words: days_late = delivered calendar date - estimated calendar date. Average days_late over shipments
+    with days_late > 0.
+  sql: SELECT AVG(days_late) FROM fact_shipment WHERE days_late > 0;
+grain: delivered order (shipment)
+dimensions:
+- lateness bucket
+filters:
+- order_status = 'delivered' (transform.py:59)
+- 'rows rejected by quality.py are excluded: missing delivered date, missing items, delivered before purchase,
+  negative freight, transit > 120 days (quality.py:23-32)'
+- late shipments only (days_late > 0)
+unit: days
+sources:
+- report: delivery-performance-pipeline (transform.py days_late / is_late)
+  path: sources/delivery-performance-pipeline/src/dpp/transform.py
+  lines: 84-85
+  expression: (delivered.dt.normalize() - estimated.dt.normalize()).dt.days
+  role: calculates
+  variant: legacy_definition
+- report: delivery-performance-pipeline (SQL view vw_review_by_lateness buckets)
+  path: sources/delivery-performance-pipeline/sql/views.sql
+  lines: 64-68
+  expression: WHEN f.days_late <= 3
+  role: calculates
+- report: SIMULATED Ops weekly delivery report
+  path: sources/simulated_legacy/ops_weekly_delivery_report.sql
+  lines: 32-35
+  expression: DATEDIFF(day, o.order_estimated_delivery_date, o.order_delivered_customer_date)
+  role: calculates
+  variant: ops_simulated
+owner: Operations (placeholder role)
+sensitivity: internal
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: pending human review
+conflict_check:
+  status: conflict registered
+  conflict_ids:
+  - C-08
+notes: The legacy views bucket days_late rather than averaging it. The legacy_definition variant applies
+  the legacy late flag to the Ops average so the two are comparable. DATEDIFF(day) and calendar-date subtraction
+  give the same day count; the difference comes from which shipments count as late.

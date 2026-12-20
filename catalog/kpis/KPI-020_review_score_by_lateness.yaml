@@ -1,0 +1,49 @@
+id: KPI-020
+name: Review score by delivery lateness
+definition: Average customer review score, split by whether (and how late) the order arrived after its
+  promised date. Measures how much late delivery costs in customer satisfaction.
+formula:
+  words: 'Average per-order review score, grouped by lateness: late = delivered calendar date after the
+    estimated calendar date. Legacy uses five buckets of days_late.'
+  sql: |-
+    SELECT CASE WHEN days_late > 0 THEN 'Late' ELSE 'On time' END AS outcome, AVG(review_score)
+    FROM fact_shipment WHERE review_score IS NOT NULL GROUP BY 1;
+grain: delivered order (shipment)
+dimensions:
+- lateness bucket (5 buckets in legacy)
+- late vs on time
+filters:
+- order_status = 'delivered' (transform.py:59)
+- 'rows rejected by quality.py are excluded: missing delivered date, missing items, delivered before purchase,
+  negative freight, transit > 120 days (quality.py:23-32)'
+- review_score IS NOT NULL
+unit: score (1-5)
+sources:
+- report: delivery-performance-pipeline (SQL view vw_review_by_lateness)
+  path: sources/delivery-performance-pipeline/sql/views.sql
+  lines: 61-81
+  expression: AVG(f.review_score)
+  role: calculates
+  variant: legacy_views_late
+- report: delivery-performance-pipeline (findings.json review_early / review_8plus_late)
+  path: sources/delivery-performance-pipeline/src/dpp/report.py
+  lines: 87-88
+  expression: '"review_8plus_late"'
+  role: calculates
+- report: SIMULATED Customer Service review report
+  path: sources/simulated_legacy/customer_service_review_report.sql
+  lines: 22-25
+  expression: o.order_delivered_customer_date > o.order_estimated_delivery_date
+  role: calculates
+  variant: cs_simulated_late
+owner: Customer Service (placeholder role)
+sensitivity: internal
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: pending human review
+conflict_check:
+  status: conflict registered
+  conflict_ids:
+  - C-17
+notes: The legacy view buckets are reproduced exactly (legacy_crosscheck.csv). The Late figure pools buckets
+  3-5. The Customer Service report uses review-row grain and timestamp comparison.

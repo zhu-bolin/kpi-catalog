@@ -1,0 +1,31 @@
+id: KPI-007
+name: Promise buffer days
+definition: How much longer the average promised window is than the average actual delivery time.
+formula:
+  words: Average promised days (KPI-006) minus average delivery days (KPI-005).
+  sql: SELECT AVG(promised_days) - AVG(transit_days) FROM fact_shipment;
+grain: delivered order (shipment), aggregated
+dimensions:
+- purchase month
+- route
+filters:
+- order_status = 'delivered' (transform.py:59)
+- 'rows rejected by quality.py are excluded: missing delivered date, missing items, delivered before purchase,
+  negative freight, transit > 120 days (quality.py:23-32)'
+unit: days
+sources:
+- report: delivery-performance-pipeline (Power BI measure Promise Buffer Days)
+  path: sources/delivery-performance-pipeline/powerbi/README.md
+  lines: '41'
+  expression: '[Avg Promised Days] - [Avg Transit Days]'
+  role: calculates
+  variant: legacy_dax
+owner: Operations (placeholder role)
+sensitivity: internal
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: pending human review
+conflict_check:
+  status: single source
+notes: Only defined as a DAX measure. Power BI was not run for this project. The value was recomputed
+  in DuckDB from the DAX text, which needs a human check in Power BI.

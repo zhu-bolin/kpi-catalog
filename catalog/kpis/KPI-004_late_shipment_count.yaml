@@ -1,0 +1,52 @@
+id: KPI-004
+name: Late shipment count
+definition: Number of delivered shipments that arrived after the promised calendar date.
+formula:
+  words: Count of delivered shipments whose delivery date is later than the estimated delivery date (calendar
+    dates).
+  sql: SELECT COUNT(*) FROM fact_shipment WHERE is_late;
+grain: delivered order (shipment)
+dimensions:
+- purchase month
+- route
+- seller
+filters:
+- order_status = 'delivered' (transform.py:59)
+- 'rows rejected by quality.py are excluded: missing delivered date, missing items, delivered before purchase,
+  negative freight, transit > 120 days (quality.py:23-32)'
+unit: count
+sources:
+- report: delivery-performance-pipeline (Power BI measure Late Shipments)
+  path: sources/delivery-performance-pipeline/powerbi/README.md
+  lines: '33'
+  expression: fact_shipment[is_late] = TRUE ()
+  role: calculates
+  variant: legacy_dax
+- report: delivery-performance-pipeline (SQL view vw_late_breakdown)
+  path: sources/delivery-performance-pipeline/sql/views.sql
+  lines: 52-53
+  expression: CASE WHEN f.is_late = 1 THEN 'Late'
+  role: calculates
+- report: SIMULATED Ops weekly delivery report
+  path: sources/simulated_legacy/ops_weekly_delivery_report.sql
+  lines: 17-18
+  expression: o.order_delivered_customer_date >  o.order_estimated_delivery_date
+  role: calculates
+  variant: ops_simulated
+- report: SIMULATED Customer Service review report
+  path: sources/simulated_legacy/customer_service_review_report.sql
+  lines: 35-38
+  expression: o.order_delivered_customer_date IS NULL
+  role: calculates
+  variant: cs_simulated
+owner: Operations (placeholder role)
+sensitivity: internal
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: pending human review
+conflict_check:
+  status: conflict registered
+  conflict_ids:
+  - C-04
+  - C-05
+notes: The legacy README quotes 6,491 late shipments, which matches the legacy_dax variant in reconcile/results/variants.csv.

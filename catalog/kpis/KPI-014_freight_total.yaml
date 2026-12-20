@@ -1,0 +1,29 @@
+id: KPI-014
+name: Freight total
+definition: Total freight charged on delivered shipments.
+formula:
+  words: Sum of freight_total (sum of item freight_value per order) over shipments.
+  sql: SELECT SUM(freight_total) FROM fact_shipment;
+grain: delivered order (shipment), aggregated
+dimensions:
+- purchase month
+filters:
+- order_status = 'delivered' (transform.py:59)
+- 'rows rejected by quality.py are excluded: missing delivered date, missing items, delivered before purchase,
+  negative freight, transit > 120 days (quality.py:23-32)'
+unit: BRL
+sources:
+- report: delivery-performance-pipeline (SQL view vw_monthly_performance)
+  path: sources/delivery-performance-pipeline/sql/views.sql
+  lines: '14'
+  expression: SUM(f.freight_total)
+  role: calculates
+  variant: legacy_views
+owner: Finance (placeholder role)
+sensitivity: confidential
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: agent-verified
+conflict_check:
+  status: single source
+notes: Monthly freight_total matches the legacy SQLite build for all 23 months (legacy_crosscheck.csv).

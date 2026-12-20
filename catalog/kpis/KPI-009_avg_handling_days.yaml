@@ -1,0 +1,64 @@
+id: KPI-009
+name: Average seller handling days (carrier handoff time)
+definition: Average time from order approval until the seller hands the parcel to the carrier, in days.
+formula:
+  words: Mean of (carrier handoff timestamp - approval timestamp) in fractional days, excluding orders
+    where either date is missing or the handoff is logged before approval.
+  sql: SELECT AVG(handling_days) FROM fact_shipment;  -- NULL when carrier date < approval date or either
+    is missing
+grain: delivered order (shipment)
+dimensions:
+- seller
+- seller state
+- late vs on time
+filters:
+- order_status = 'delivered' (transform.py:59)
+- 'rows rejected by quality.py are excluded: missing delivered date, missing items, delivered before purchase,
+  negative freight, transit > 120 days (quality.py:23-32)'
+- handling_days set to NULL by quality.py rules missing_approved_date, missing_carrier_date, carrier_before_approval
+  (quality.py:35-40)
+unit: days
+sources:
+- report: delivery-performance-pipeline (transform.py handling_days)
+  path: sources/delivery-performance-pipeline/src/dpp/transform.py
+  lines: '80'
+  expression: days_between(df["order_delivered_carrier_date"], df["order_approved_at"])
+  role: derives-input
+- report: delivery-performance-pipeline (quality.py null rules)
+  path: sources/delivery-performance-pipeline/src/dpp/quality.py
+  lines: 35-40
+  expression: '"null:handling_days"'
+  role: derives-input
+- report: delivery-performance-pipeline (SQL view vw_seller_performance)
+  path: sources/delivery-performance-pipeline/sql/views.sql
+  lines: '43'
+  expression: AVG(f.handling_days)
+  role: calculates
+  variant: legacy_views
+- report: delivery-performance-pipeline (SQL view vw_late_breakdown)
+  path: sources/delivery-performance-pipeline/sql/views.sql
+  lines: '54'
+  expression: AVG(f.handling_days)
+  role: calculates
+- report: delivery-performance-pipeline (Power BI measure Avg Handling Days)
+  path: sources/delivery-performance-pipeline/powerbi/README.md
+  lines: '43'
+  expression: AVERAGE ( fact_shipment[handling_days] )
+  role: calculates
+- report: SIMULATED Ops weekly delivery report
+  path: sources/simulated_legacy/ops_weekly_delivery_report.sql
+  lines: '22'
+  expression: DATEDIFF(day, o.order_purchase_timestamp, o.order_delivered_carrier_date)
+  role: calculates
+  variant: ops_simulated
+owner: Operations (placeholder role)
+sensitivity: internal
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: pending human review
+conflict_check:
+  status: conflict registered
+  conflict_ids:
+  - C-09
+notes: Ops calls this 'handoff days' and starts the clock at purchase, so it includes payment approval
+  time, which the seller does not control.

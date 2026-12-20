@@ -1,0 +1,40 @@
+id: KPI-016
+name: Average order value (AOV)
+definition: Average value of an order.
+formula:
+  words: 'DRAFT: GMV (KPI-015) divided by the number of distinct orders in the same population. Order
+    grain, not item grain.'
+  sql: |-
+    SELECT SUM(i.price + i.freight_value) / COUNT(DISTINCT o.order_id)
+    FROM olist_orders_dataset o JOIN olist_order_items_dataset i USING (order_id)
+    WHERE o.order_status NOT IN ('canceled', 'unavailable');
+grain: order
+dimensions:
+- month
+filters:
+- order_status NOT IN ('canceled','unavailable')
+unit: BRL per order
+sources:
+- report: SIMULATED Finance monthly revenue report
+  path: sources/simulated_legacy/finance_monthly_revenue_report.sql
+  lines: '17'
+  expression: AVG(i.price + i.freight_value)
+  role: calculates
+  variant: finance_simulated
+- report: SIMULATED Sales dashboard extract
+  path: sources/simulated_legacy/sales_dashboard_extract.sql
+  lines: '25'
+  expression: SUM(i.price) / COUNT(DISTINCT i.order_id)
+  role: calculates
+  variant: sales_simulated
+owner: Sales (placeholder role)
+sensitivity: confidential
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: pending human review
+conflict_check:
+  status: conflict registered
+  conflict_ids:
+  - C-12
+notes: The Finance query averages over order x item rows, so it gives an average item value under the
+  AOV label.

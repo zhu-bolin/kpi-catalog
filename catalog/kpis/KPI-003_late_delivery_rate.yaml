@@ -1,0 +1,40 @@
+id: KPI-003
+name: Late delivery rate
+definition: Share of shipments that arrived after the promised calendar date. Complement of KPI-002 over
+  the same population.
+formula:
+  words: Late delivered shipments divided by all delivered shipments.
+  sql: SELECT AVG(CASE WHEN is_late THEN 1.0 ELSE 0.0 END) FROM fact_shipment;
+grain: delivered order (shipment)
+dimensions:
+- seller
+- seller state
+filters:
+- order_status = 'delivered' (transform.py:59)
+- 'rows rejected by quality.py are excluded: missing delivered date, missing items, delivered before purchase,
+  negative freight, transit > 120 days (quality.py:23-32)'
+unit: ratio (0-1), shown as %
+sources:
+- report: delivery-performance-pipeline (SQL view vw_seller_performance)
+  path: sources/delivery-performance-pipeline/sql/views.sql
+  lines: '42'
+  expression: AVG(CASE WHEN f.is_late = 1 THEN 1.0 ELSE 0.0 END)
+  role: calculates
+  variant: legacy_views
+- report: SIMULATED Customer Service review report
+  path: sources/simulated_legacy/customer_service_review_report.sql
+  lines: 40-45
+  expression: AS late_rate
+  role: calculates
+  variant: cs_simulated
+owner: Operations (placeholder role)
+sensitivity: internal
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: pending human review
+conflict_check:
+  status: conflict registered
+  conflict_ids:
+  - C-03
+notes: Customer Service also counts overdue orders that have not been delivered, and divides by all orders
+  that are not canceled or unavailable.

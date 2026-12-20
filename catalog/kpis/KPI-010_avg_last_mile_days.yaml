@@ -1,0 +1,49 @@
+id: KPI-010
+name: Average last-mile days
+definition: Average time from carrier handoff to delivery to the customer, in days.
+formula:
+  words: Mean of (delivered timestamp - carrier handoff timestamp) in fractional days, excluding orders
+    where the delivery is logged before the handoff.
+  sql: SELECT AVG(last_mile_days) FROM fact_shipment;
+grain: delivered order (shipment)
+dimensions:
+- seller
+- late vs on time
+filters:
+- order_status = 'delivered' (transform.py:59)
+- 'rows rejected by quality.py are excluded: missing delivered date, missing items, delivered before purchase,
+  negative freight, transit > 120 days (quality.py:23-32)'
+- last_mile_days set to NULL by quality.py rules missing_carrier_date, delivered_before_carrier (quality.py:37-43)
+unit: days
+sources:
+- report: delivery-performance-pipeline (transform.py last_mile_days)
+  path: sources/delivery-performance-pipeline/src/dpp/transform.py
+  lines: '81'
+  expression: days_between(delivered, df["order_delivered_carrier_date"])
+  role: derives-input
+- report: delivery-performance-pipeline (SQL view vw_seller_performance)
+  path: sources/delivery-performance-pipeline/sql/views.sql
+  lines: '44'
+  expression: AVG(f.last_mile_days)
+  role: calculates
+  variant: legacy_views
+- report: delivery-performance-pipeline (SQL view vw_late_breakdown)
+  path: sources/delivery-performance-pipeline/sql/views.sql
+  lines: '55'
+  expression: AVG(f.last_mile_days)
+  role: calculates
+- report: delivery-performance-pipeline (Power BI measure Avg Last-Mile Days)
+  path: sources/delivery-performance-pipeline/powerbi/README.md
+  lines: '45'
+  expression: AVERAGE ( fact_shipment[last_mile_days] )
+  role: calculates
+owner: Operations (placeholder role)
+sensitivity: internal
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: agent-verified
+conflict_check:
+  status: consistent
+  evidence: All three implementations average the same fact column. vw_seller_performance and vw_late_breakdown
+    avg_last_mile_days match the DuckDB rebuild (legacy_crosscheck.csv). DAX read by hand.
+notes: With no carrier scan events, this covers the whole carrier leg, not only the final delivery step.

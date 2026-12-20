@@ -1,0 +1,49 @@
+id: KPI-001
+name: Delivered shipment count
+definition: Number of delivered orders that pass the data-quality rules. One order is one shipment.
+formula:
+  words: Count of rows in the shipment fact table.
+  sql: SELECT COUNT(*) FROM fact_shipment;
+grain: delivered order (shipment)
+dimensions:
+- purchase month
+- route
+- seller
+filters:
+- order_status = 'delivered' (transform.py:59)
+- 'rows rejected by quality.py are excluded: missing delivered date, missing items, delivered before purchase,
+  negative freight, transit > 120 days (quality.py:23-32)'
+unit: count
+sources:
+- report: delivery-performance-pipeline (SQL view vw_late_breakdown)
+  path: sources/delivery-performance-pipeline/sql/views.sql
+  lines: '53'
+  expression: COUNT(*)
+  role: calculates
+  variant: legacy_views
+- report: delivery-performance-pipeline (Power BI measure Shipments)
+  path: sources/delivery-performance-pipeline/powerbi/README.md
+  lines: '31'
+  expression: COUNTROWS ( fact_shipment )
+  role: calculates
+- report: delivery-performance-pipeline (findings.json shipments)
+  path: sources/delivery-performance-pipeline/src/dpp/report.py
+  lines: '73'
+  expression: '["shipments"].sum()'
+  role: calculates
+- report: delivery-performance-pipeline (transform.py delivered filter)
+  path: sources/delivery-performance-pipeline/src/dpp/transform.py
+  lines: '59'
+  expression: orders["order_status"] == "delivered"
+  role: derives-input
+owner: Operations (placeholder role)
+sensitivity: internal
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: agent-verified
+conflict_check:
+  status: consistent
+  evidence: 'reconcile/results/legacy_crosscheck.csv: findings.json shipments and vw_late_breakdown shipments
+    match the DuckDB fact count exactly; DAX COUNTROWS read by hand.'
+notes: The Sales, Finance and Ops order counts are a different KPI (KPI-017, order volume). They count
+  orders in any status.

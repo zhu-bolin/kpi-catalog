@@ -1,0 +1,41 @@
+id: KPI-015
+name: Gross merchandise value (GMV)
+definition: Value of goods sold, including freight charged to the customer.
+formula:
+  words: 'DRAFT: sum of price + freight_value over items of orders that are not canceled or unavailable,
+    by purchase month.'
+  sql: |-
+    SELECT SUM(i.price + i.freight_value)
+    FROM olist_orders_dataset o JOIN olist_order_items_dataset i USING (order_id)
+    WHERE o.order_status NOT IN ('canceled', 'unavailable');
+grain: order item, aggregated
+dimensions:
+- month
+filters:
+- order_status NOT IN ('canceled','unavailable')
+unit: BRL
+sources:
+- report: SIMULATED Finance monthly revenue report
+  path: sources/simulated_legacy/finance_monthly_revenue_report.sql
+  lines: '16'
+  expression: SUM(i.price + i.freight_value)
+  role: calculates
+  variant: finance_simulated
+- report: SIMULATED Sales dashboard extract
+  path: sources/simulated_legacy/sales_dashboard_extract.sql
+  lines: '24'
+  expression: SUM(i.price)
+  role: calculates
+  variant: sales_simulated
+owner: Finance (placeholder role)
+sensitivity: confidential
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: pending human review
+conflict_check:
+  status: conflict registered
+  conflict_ids:
+  - C-11
+notes: The legacy fact table carries price_total, but no legacy view or measure sums it, so the real source
+  has no GMV KPI. Olist has no payment-settlement or refund data, so this is order value, not recognized
+  revenue.

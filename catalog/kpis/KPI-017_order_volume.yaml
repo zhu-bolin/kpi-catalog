@@ -1,0 +1,46 @@
+id: KPI-017
+name: Order volume
+definition: Number of orders placed in a period.
+formula:
+  words: 'DRAFT: count of orders in the orders table, any status, by purchase month. The narrower Finance
+    and Ops counts should get their own names.'
+  sql: SELECT date_trunc('month', order_purchase_timestamp) AS month, COUNT(*) FROM olist_orders_dataset
+    GROUP BY 1;
+grain: order
+dimensions:
+- purchase month
+- approval week (Ops)
+filters:
+- none (all statuses)
+unit: count
+sources:
+- report: SIMULATED Sales dashboard extract
+  path: sources/simulated_legacy/sales_dashboard_extract.sql
+  lines: '15'
+  expression: COUNT(*)
+  role: calculates
+  variant: sales_simulated
+- report: SIMULATED Finance monthly revenue report
+  path: sources/simulated_legacy/finance_monthly_revenue_report.sql
+  lines: '15'
+  expression: COUNT(DISTINCT o.order_id)
+  role: calculates
+  variant: finance_simulated
+- report: SIMULATED Ops weekly delivery report
+  path: sources/simulated_legacy/ops_weekly_delivery_report.sql
+  lines: 51-53
+  expression: o.order_approved_at IS NOT NULL
+  role: calculates
+  variant: ops_simulated
+owner: Sales (placeholder role)
+sensitivity: internal
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: pending human review
+conflict_check:
+  status: conflict registered
+  conflict_ids:
+  - C-13
+  - C-14
+notes: Sales groups by purchase month, Finance and Ops by approval date, so the same order can land in
+  different months (see detail_order_volume_by_month.csv).

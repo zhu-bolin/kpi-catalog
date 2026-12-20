@@ -1,0 +1,39 @@
+id: KPI-013
+name: Freight ratio
+definition: Freight charges relative to product revenue.
+formula:
+  words: 'DRAFT: sum of freight_value divided by sum of price, over items of orders that are not canceled
+    or unavailable. The Sales variant (freight share of GMV) should be catalogued under its own name.'
+  sql: |-
+    SELECT SUM(i.freight_value) / NULLIF(SUM(i.price), 0)
+    FROM olist_orders_dataset o JOIN olist_order_items_dataset i USING (order_id)
+    WHERE o.order_status NOT IN ('canceled', 'unavailable');
+grain: order item, aggregated
+dimensions:
+- month
+filters:
+- order_status NOT IN ('canceled','unavailable') (Finance)
+unit: ratio
+sources:
+- report: SIMULATED Finance monthly revenue report
+  path: sources/simulated_legacy/finance_monthly_revenue_report.sql
+  lines: '18'
+  expression: SUM(i.freight_value) / NULLIF(SUM(i.price), 0)
+  role: calculates
+  variant: finance_simulated
+- report: SIMULATED Sales dashboard extract
+  path: sources/simulated_legacy/sales_dashboard_extract.sql
+  lines: '26'
+  expression: SUM(i.freight_value) / NULLIF(SUM(i.price + i.freight_value), 0)
+  role: calculates
+  variant: sales_simulated
+owner: Finance (placeholder role)
+sensitivity: confidential
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: pending human review
+conflict_check:
+  status: conflict registered
+  conflict_ids:
+  - C-10
+notes: Not computed by the real legacy source, which reports freight per kg (KPI-012) instead.

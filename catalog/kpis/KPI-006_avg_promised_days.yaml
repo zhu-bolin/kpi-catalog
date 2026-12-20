@@ -1,0 +1,57 @@
+id: KPI-006
+name: Average promised delivery days
+definition: Average length of the delivery window promised to the customer at purchase, in days.
+formula:
+  words: Mean over delivered shipments of (estimated delivery date - purchase timestamp) in fractional
+    days, weighted by shipment.
+  sql: SELECT AVG(promised_days) FROM fact_shipment;
+grain: delivered order (shipment)
+dimensions:
+- purchase month
+- route
+- late vs on time
+filters:
+- order_status = 'delivered' (transform.py:59)
+- 'rows rejected by quality.py are excluded: missing delivered date, missing items, delivered before purchase,
+  negative freight, transit > 120 days (quality.py:23-32)'
+unit: days
+sources:
+- report: delivery-performance-pipeline (transform.py promised_days)
+  path: sources/delivery-performance-pipeline/src/dpp/transform.py
+  lines: '78'
+  expression: df["promised_days"] = days_between(estimated, purchase)
+  role: derives-input
+- report: delivery-performance-pipeline (SQL view vw_monthly_performance)
+  path: sources/delivery-performance-pipeline/sql/views.sql
+  lines: '12'
+  expression: AVG(f.promised_days)
+  role: calculates
+- report: delivery-performance-pipeline (SQL view vw_late_breakdown)
+  path: sources/delivery-performance-pipeline/sql/views.sql
+  lines: '56'
+  expression: AVG(f.promised_days)
+  role: calculates
+- report: delivery-performance-pipeline (Power BI measure Avg Promised Days)
+  path: sources/delivery-performance-pipeline/powerbi/README.md
+  lines: '37'
+  expression: AVERAGE ( fact_shipment[promised_days] )
+  role: calculates
+  variant: legacy_views
+- report: delivery-performance-pipeline (findings.json avg_promised_days)
+  path: sources/delivery-performance-pipeline/src/dpp/report.py
+  lines: '79'
+  expression: breakdown["avg_promised_days"].mean()
+  role: calculates
+  variant: legacy_report_py
+owner: Operations (placeholder role)
+sensitivity: internal
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: agent-verified
+conflict_check:
+  status: conflict registered
+  conflict_ids:
+  - C-07
+notes: report.py:79 takes an unweighted mean of the two rows of vw_late_breakdown (Late, On time), which
+  gives the small late group equal weight. All three legacy implementations reproduce exactly in DuckDB
+  (see legacy_crosscheck.csv).

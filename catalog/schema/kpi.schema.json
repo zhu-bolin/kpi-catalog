@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "kpi-catalog/kpi.schema.json",
+  "title": "KPI catalog entry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "definition", "formula", "grain", "dimensions", "filters", "unit",
+               "sources", "owner", "sensitivity", "endorsement_status", "extraction_method",
+               "verification_status", "conflict_check", "notes"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^KPI-[0-9]{3}$"},
+    "name": {"type": "string", "minLength": 3},
+    "definition": {"type": "string", "minLength": 10, "description": "Plain-language definition for a business reader."},
+    "formula": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["words", "sql"],
+      "properties": {
+        "words": {"type": "string", "minLength": 10},
+        "sql": {"type": "string", "pattern": "(?i)select"}
+      }
+    },
+    "grain": {"type": "string"},
+    "dimensions": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "filters": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "unit": {"type": "string"},
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["report", "path", "lines", "expression", "role"],
+        "properties": {
+          "report": {"type": "string"},
+          "path": {"type": "string", "pattern": "^sources/"},
+          "lines": {"type": "string", "pattern": "^[0-9]+(-[0-9]+)?$"},
+          "expression": {"type": "string", "minLength": 3,
+                         "description": "Text that must appear in the cited lines (whitespace-insensitive)."},
+          "role": {"enum": ["calculates", "derives-input"],
+                   "description": "calculates = the report computes the KPI here; derives-input = row-level field or population rule the KPI depends on."},
+          "variant": {"type": "string", "description": "variant_id in reconcile/results/variants.csv that reproduces this calculation."}
+        }
+      }
+    },
+    "owner": {"type": "string", "pattern": "\\(placeholder role\\)$"},
+    "sensitivity": {"enum": ["public", "internal", "confidential"]},
+    "endorsement_status": {"const": "draft - not stakeholder reviewed"},
+    "extraction_method": {"const": "agent-extracted"},
+    "verification_status": {"enum": ["agent-verified", "pending human review"]},
+    "conflict_check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": {"enum": ["conflict registered", "consistent", "single source"]},
+        "conflict_ids": {"type": "array", "items": {"type": "string", "pattern": "^C-[0-9]{2}$"}, "minItems": 1},
+        "evidence": {"type": "string"}
+      },
+      "allOf": [
+        {"if": {"properties": {"status": {"const": "conflict registered"}}}, "then": {"required": ["conflict_ids"]}},
+        {"if": {"properties": {"status": {"const": "consistent"}}}, "then": {"required": ["evidence"]}}
+      ]
+    },
+    "notes": {"type": "string"}
+  }
+}

@@ -1,0 +1,37 @@
+id: KPI-012
+name: Freight cost per kg
+definition: Freight charged per kilogram of product shipped.
+formula:
+  words: Total freight divided by total product weight in kg, over shipments.
+  sql: SELECT SUM(freight_total) / NULLIF(SUM(weight_kg), 0) FROM fact_shipment;
+grain: delivered order (shipment), aggregated
+dimensions:
+- route
+filters:
+- order_status = 'delivered' (transform.py:59)
+- 'rows rejected by quality.py are excluded: missing delivered date, missing items, delivered before purchase,
+  negative freight, transit > 120 days (quality.py:23-32)'
+unit: BRL per kg
+sources:
+- report: delivery-performance-pipeline (SQL view vw_route_performance)
+  path: sources/delivery-performance-pipeline/sql/views.sql
+  lines: '31'
+  expression: SUM(f.freight_total) / NULLIF(SUM(f.weight_kg), 0)
+  role: calculates
+  variant: legacy_views
+- report: delivery-performance-pipeline (Power BI measure Freight per kg)
+  path: sources/delivery-performance-pipeline/powerbi/README.md
+  lines: '47'
+  expression: DIVIDE ( SUM ( fact_shipment[freight_total] ), SUM ( fact_shipment[weight_kg] ) )
+  role: calculates
+owner: Operations (placeholder role)
+sensitivity: internal
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: agent-verified
+conflict_check:
+  status: consistent
+  evidence: Both divide SUM(freight) by SUM(weight) over the same rows; vw_route_performance freight_per_kg
+    matches for all 408 routes (legacy_crosscheck.csv). DAX read by hand.
+notes: Shipments with no product weight still add freight to the numerator but nothing to the denominator.
+  Both implementations do this, so they agree, but the owner should confirm it is intended.

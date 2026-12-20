@@ -1,0 +1,55 @@
+id: KPI-005
+name: Average delivery days
+definition: Average elapsed time from purchase to delivery to the customer, in days.
+formula:
+  words: Mean over delivered shipments of (delivered timestamp - purchase timestamp) in fractional days.
+  sql: SELECT AVG((epoch(order_delivered_customer_date) - epoch(order_purchase_timestamp)) / 86400.0)
+    FROM fact_shipment;
+grain: delivered order (shipment)
+dimensions:
+- purchase month
+- route
+filters:
+- order_status = 'delivered' (transform.py:59)
+- 'rows rejected by quality.py are excluded: missing delivered date, missing items, delivered before purchase,
+  negative freight, transit > 120 days (quality.py:23-32)'
+unit: days
+sources:
+- report: delivery-performance-pipeline (transform.py transit_days)
+  path: sources/delivery-performance-pipeline/src/dpp/transform.py
+  lines: '79'
+  expression: df["transit_days"] = days_between(delivered, purchase)
+  role: derives-input
+- report: delivery-performance-pipeline (SQL view vw_monthly_performance)
+  path: sources/delivery-performance-pipeline/sql/views.sql
+  lines: '13'
+  expression: AVG(f.transit_days)
+  role: calculates
+  variant: legacy_views
+- report: delivery-performance-pipeline (SQL view vw_route_performance)
+  path: sources/delivery-performance-pipeline/sql/views.sql
+  lines: '29'
+  expression: AVG(f.transit_days)
+  role: calculates
+- report: delivery-performance-pipeline (Power BI measure Avg Transit Days)
+  path: sources/delivery-performance-pipeline/powerbi/README.md
+  lines: '39'
+  expression: AVERAGE ( fact_shipment[transit_days] )
+  role: calculates
+- report: SIMULATED Ops weekly delivery report
+  path: sources/simulated_legacy/ops_weekly_delivery_report.sql
+  lines: '21'
+  expression: DATEDIFF(day, o.order_purchase_timestamp, o.order_delivered_customer_date)
+  role: calculates
+  variant: ops_simulated
+owner: Operations (placeholder role)
+sensitivity: internal
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: pending human review
+conflict_check:
+  status: conflict registered
+  conflict_ids:
+  - C-06
+notes: Called transit_days in the legacy code. T-SQL DATEDIFF(day) counts midnights crossed, not elapsed
+  time.

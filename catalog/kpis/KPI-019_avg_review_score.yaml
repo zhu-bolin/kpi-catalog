@@ -1,0 +1,46 @@
+id: KPI-019
+name: Average review score
+definition: Average customer review score (1-5) for delivered orders.
+formula:
+  words: Per order, the mean of its review scores. Then the mean of those per-order scores over delivered
+    shipments that have a review.
+  sql: SELECT AVG(review_score) FROM fact_shipment;  -- review_score = AVG(review_score) per order
+grain: delivered order (shipment)
+dimensions:
+- lateness bucket
+- purchase month
+filters:
+- order_status = 'delivered' (transform.py:59)
+- 'rows rejected by quality.py are excluded: missing delivered date, missing items, delivered before purchase,
+  negative freight, transit > 120 days (quality.py:23-32)'
+- orders with no review are excluded by AVG
+unit: score (1-5)
+sources:
+- report: delivery-performance-pipeline (transform.py review_score)
+  path: sources/delivery-performance-pipeline/src/dpp/transform.py
+  lines: 87-88
+  expression: groupby("order_id")["review_score"].mean()
+  role: derives-input
+- report: delivery-performance-pipeline (Power BI measure Avg Review)
+  path: sources/delivery-performance-pipeline/powerbi/README.md
+  lines: '49'
+  expression: AVERAGE ( fact_shipment[review_score] )
+  role: calculates
+  variant: legacy_dax
+- report: SIMULATED Customer Service review report
+  path: sources/simulated_legacy/customer_service_review_report.sql
+  lines: 17-18
+  expression: AVG(CAST(r.review_score AS FLOAT))
+  role: calculates
+  variant: cs_simulated
+owner: Customer Service (placeholder role)
+sensitivity: internal
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: pending human review
+conflict_check:
+  status: conflict registered
+  conflict_ids:
+  - C-16
+notes: Some orders have more than one review row. Customer Service averages over review rows for every
+  order status.

@@ -1,0 +1,35 @@
+id: KPI-021
+name: Data-quality issues by rule
+definition: Number of delivered orders that broke each data-quality rule in the latest load, with the
+  action taken (reject the order or null one field).
+formula:
+  words: Count of order x rule rows in dq_issues, grouped by rule and action.
+  sql: SELECT rule_name, dq_action, COUNT(*) AS orders FROM dq_issues GROUP BY rule_name, dq_action;
+grain: order x broken rule
+dimensions:
+- rule
+- action
+filters:
+- delivered orders, before rejection
+unit: count
+sources:
+- report: delivery-performance-pipeline (SQL view vw_dq_summary)
+  path: sources/delivery-performance-pipeline/sql/views.sql
+  lines: 84-87
+  expression: COUNT(*) AS orders
+  role: calculates
+  variant: legacy_views
+- report: delivery-performance-pipeline (quality.py rules)
+  path: sources/delivery-performance-pipeline/src/dpp/quality.py
+  lines: 21-46
+  expression: RULES = {
+  role: derives-input
+owner: Data Engineering (placeholder role)
+sensitivity: internal
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: agent-verified
+conflict_check:
+  status: single source
+notes: All 7 rules that fire match the legacy dq_issues counts (detail_dq_summary.csv vs legacy_crosscheck.csv).
+  An order that breaks two rules is counted under both.

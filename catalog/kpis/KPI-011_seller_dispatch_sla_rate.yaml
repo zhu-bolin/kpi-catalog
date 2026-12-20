@@ -1,0 +1,32 @@
+id: KPI-011
+name: Seller dispatch SLA rate
+definition: Share of order items handed to the carrier by the item's shipping_limit_date.
+formula:
+  words: Items whose order's carrier handoff timestamp is on or before the item's shipping_limit_date,
+    divided by items with a handoff date.
+  sql: |-
+    SELECT AVG(CASE WHEN o.order_delivered_carrier_date <= i.shipping_limit_date THEN 1.0 ELSE 0.0 END)
+    FROM olist_order_items_dataset i JOIN olist_orders_dataset o USING (order_id)
+    WHERE o.order_delivered_carrier_date IS NOT NULL;
+grain: order item
+dimensions:
+- approval week
+filters:
+- carrier handoff date present (any order status)
+unit: ratio (0-1), shown as %
+sources:
+- report: SIMULATED Ops weekly delivery report
+  path: sources/simulated_legacy/ops_weekly_delivery_report.sql
+  lines: 42-46
+  expression: o.order_delivered_carrier_date <= i.shipping_limit_date
+  role: calculates
+  variant: ops_simulated
+owner: Operations (placeholder role)
+sensitivity: internal
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: pending human review
+conflict_check:
+  status: single source
+notes: Only in a SIMULATED report, so the agent wrote both the query and its translation. The handoff
+  date is per order and the limit is per item, so a multi-item order is judged once per item.

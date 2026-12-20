@@ -1,0 +1,37 @@
+id: KPI-018
+name: Cancellation rate
+definition: Share of placed orders that were canceled.
+formula:
+  words: 'DRAFT: orders with status ''canceled'' divided by all orders. Orders with status ''unavailable''
+    should be reported separately.'
+  sql: SELECT AVG(CASE WHEN order_status = 'canceled' THEN 1.0 ELSE 0.0 END) FROM olist_orders_dataset;
+grain: order
+dimensions:
+- purchase month
+filters:
+- none (all statuses in denominator)
+unit: ratio (0-1), shown as %
+sources:
+- report: SIMULATED Finance monthly revenue report
+  path: sources/simulated_legacy/finance_monthly_revenue_report.sql
+  lines: '30'
+  expression: o.order_status = 'canceled'
+  role: calculates
+  variant: finance_simulated
+- report: SIMULATED Customer Service review report
+  path: sources/simulated_legacy/customer_service_review_report.sql
+  lines: '50'
+  expression: o.order_status IN ('canceled', 'unavailable')
+  role: calculates
+  variant: cs_simulated
+owner: Customer Service (placeholder role)
+sensitivity: internal
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: pending human review
+conflict_check:
+  status: conflict registered
+  conflict_ids:
+  - C-15
+notes: Olist does not say why an order is 'unavailable'. Whether it counts as a cancellation is a business
+  decision, not a data question.

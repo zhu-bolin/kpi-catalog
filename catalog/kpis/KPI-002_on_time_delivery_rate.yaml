@@ -1,0 +1,72 @@
+id: KPI-002
+name: On-time delivery rate
+definition: Share of delivered shipments that reached the customer on or before the promised calendar
+  date.
+formula:
+  words: Shipments delivered on or before the estimated delivery date (compared as calendar dates) divided
+    by all delivered shipments.
+  sql: SELECT AVG(CASE WHEN is_late THEN 0.0 ELSE 1.0 END) FROM fact_shipment;  -- is_late = delivered
+    date > estimated date, by calendar day
+grain: delivered order (shipment)
+dimensions:
+- purchase month
+- route (origin -> destination state)
+- intrastate flag
+- seller
+filters:
+- order_status = 'delivered' (transform.py:59)
+- 'rows rejected by quality.py are excluded: missing delivered date, missing items, delivered before purchase,
+  negative freight, transit > 120 days (quality.py:23-32)'
+unit: ratio (0-1), shown as %
+sources:
+- report: delivery-performance-pipeline (SQL view vw_monthly_performance)
+  path: sources/delivery-performance-pipeline/sql/views.sql
+  lines: '11'
+  expression: AVG(CASE WHEN f.is_late = 1 THEN 0.0 ELSE 1.0 END)
+  role: calculates
+  variant: legacy_views
+- report: delivery-performance-pipeline (SQL view vw_route_performance)
+  path: sources/delivery-performance-pipeline/sql/views.sql
+  lines: '27'
+  expression: AVG(CASE WHEN f.is_late = 1 THEN 0.0 ELSE 1.0 END)
+  role: calculates
+- report: delivery-performance-pipeline (Power BI measure On-Time %)
+  path: sources/delivery-performance-pipeline/powerbi/README.md
+  lines: '35'
+  expression: DIVIDE ( [Shipments] - [Late Shipments], [Shipments] )
+  role: calculates
+- report: delivery-performance-pipeline (findings.json on_time_rate)
+  path: sources/delivery-performance-pipeline/src/dpp/report.py
+  lines: '33'
+  expression: monthly["shipments"] >= 500
+  role: calculates
+  variant: legacy_report_py
+- report: delivery-performance-pipeline (findings.json on_time_rate)
+  path: sources/delivery-performance-pipeline/src/dpp/report.py
+  lines: '74'
+  expression: '"on_time_rate"'
+  role: calculates
+- report: delivery-performance-pipeline (transform.py is_late)
+  path: sources/delivery-performance-pipeline/src/dpp/transform.py
+  lines: 84-85
+  expression: delivered.dt.normalize() - estimated.dt.normalize()
+  role: derives-input
+- report: SIMULATED Ops weekly delivery report
+  path: sources/simulated_legacy/ops_weekly_delivery_report.sql
+  lines: 19-20
+  expression: o.order_delivered_customer_date <= o.order_estimated_delivery_date
+  role: calculates
+  variant: ops_simulated
+owner: Operations (placeholder role)
+sensitivity: internal
+endorsement_status: draft - not stakeholder reviewed
+extraction_method: agent-extracted
+verification_status: pending human review
+conflict_check:
+  status: conflict registered
+  conflict_ids:
+  - C-01
+  - C-02
+notes: The promised date is stored at midnight, so a raw timestamp comparison (Ops) counts any delivery
+  later that same day as late. report.py drops months with fewer than 500 shipments before computing the
+  headline rate.
