@@ -88,9 +88,9 @@ def build_database(data_dir: Path) -> duckdb.DuckDBPyConnection:
     return con
 
 
-def run(data_dir: Path) -> dict:
+def run(data_dir: Path, results_dir: Path = RESULTS) -> dict:
     con = build_database(data_dir)
-    RESULTS.mkdir(parents=True, exist_ok=True)
+    results_dir.mkdir(parents=True, exist_ok=True)
 
     variants = []
     for name in VARIANT_SCRIPTS:
@@ -106,12 +106,12 @@ def run(data_dir: Path) -> dict:
                                  "value": fmt(value), "n": fmt(n)})
             else:
                 cols = [d[0] for d in cur.description]
-                with open(RESULTS / f"detail_{b['name']}.csv", "w", newline="", encoding="utf-8") as fh:
+                with open(results_dir / f"detail_{b['name']}.csv", "w", newline="", encoding="utf-8") as fh:
                     w = csv.writer(fh, lineterminator="\n")
                     w.writerow(cols)
                     w.writerows([[fmt(v) for v in row] for row in cur.fetchall()])
 
-    with open(RESULTS / "variants.csv", "w", newline="", encoding="utf-8") as fh:
+    with open(results_dir / "variants.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=VARIANT_FIELDS, lineterminator="\n")
         w.writeheader()
         w.writerows(variants)
@@ -123,7 +123,7 @@ def run(data_dir: Path) -> dict:
         "row_counts": {t: con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tables},
         "variants": len(variants),
     }
-    (RESULTS / "run_metadata.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n")
+    (results_dir / "run_metadata.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n")
     return {"con": con, "variants": variants, "meta": meta}
 
 

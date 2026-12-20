@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # The Olist CSVs are not in the repo (CC BY-NC-SA 4.0), so the two tests that
+      # rebuild results from raw data skip. Everything else, including schema, citations,
+      # conflict coverage and generated-file freshness, runs against committed files.
+      - name: Run tests
+        run: pytest -rs
