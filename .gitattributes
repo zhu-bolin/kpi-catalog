@@ -1,0 +1,3 @@
+# Keep LF everywhere so copied sources stay byte-identical and line citations are stable
+* text=auto eol=lf
+*.png binary

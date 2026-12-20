@@ -1,0 +1,9 @@
+# Olist CSVs are CC BY-NC-SA 4.0 and must not be redistributed
+data/
+*.csv.gz
+*.db
+*.duckdb
+
+.venv/
+__pycache__/
+.pytest_cache/
