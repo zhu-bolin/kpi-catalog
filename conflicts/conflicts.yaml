@@ -1,0 +1,254 @@
+# Hand-written half of the conflicts register: who disagrees, how, and the draft recommendation.
+# Every number comes from reconcile/results/variants.csv via build_register.py:
+#   a / b            -> variant ids whose values are compared (b - a)
+#   {KPI-xxx/variant}         in text -> that variant's value, formatted by the KPI's unit
+#   {diff:KPI-xxx/v1/v2}      in text -> v2 - v1, formatted, with sign
+# Report locations also come from variants.csv (the `source` column), so they match the SQL that produced the number.
+# Allowed difference types: grain, filter, date basis, numerator, denominator.
+
+conflicts:
+  - id: C-01
+    kpi: KPI-002
+    difference_type: [date basis, filter]
+    a: {variant: legacy_views, report: "delivery-performance-pipeline: SQL views + Power BI On-Time %",
+        definition: "Late if the delivered calendar date is after the estimated calendar date. Delivered orders after quality.py rejects."}
+    b: {variant: ops_simulated, report: "SIMULATED Ops weekly delivery report",
+        definition: "On time if the delivered timestamp <= the estimated timestamp. Every delivered order with a delivery date, no data-quality rejects."}
+    diagnostic: >-
+      The estimated date is always stored at midnight, so Ops counts every delivery made on the
+      promised day itself as late. Applying the Ops timestamp rule to the legacy population gives
+      {KPI-002/diag_timestamp_on_legacy_population} ({diff:KPI-002/legacy_views/diag_timestamp_on_legacy_population}
+      from the date basis alone). The remaining {diff:KPI-002/diag_timestamp_on_legacy_population/ops_simulated}
+      comes from the {ndiff:KPI-002/legacy_views/ops_simulated} orders that quality.py rejects but Ops
+      keeps (transits over 120 days).
+    recommendation: >-
+      Calendar-date basis (the promise is a date, not a time) over the data-quality-cleaned
+      delivered population, as in the legacy views. Ops should drop the raw timestamp comparison.
+
+  - id: C-02
+    kpi: KPI-002
+    difference_type: [filter]
+    a: {variant: legacy_views, report: "delivery-performance-pipeline: SQL views + Power BI On-Time %",
+        definition: "All delivered shipments in all months."}
+    b: {variant: legacy_report_py, report: "delivery-performance-pipeline: report.py headline (findings.json)",
+        definition: "Only months with at least 500 shipments, weighted by shipments."}
+    diagnostic: >-
+      report.py drops thin months to tidy a chart and then reuses the filtered table for the
+      headline figure (findings.json on_time_rate). Both versions round to the same one-decimal
+      percentage, which is why the difference goes unnoticed. It is still two definitions under one name.
+    recommendation: >-
+      Headline KPI over all months, as in the views and DAX. Keep the 500-shipment cut only as a
+      chart display filter, and label it as such.
+
+  - id: C-03
+    kpi: KPI-003
+    difference_type: [numerator, denominator]
+    a: {variant: legacy_views, report: "delivery-performance-pipeline: SQL view vw_seller_performance",
+        definition: "Late delivered shipments / delivered shipments (calendar-date basis)."}
+    b: {variant: cs_simulated, report: "SIMULATED Customer Service review report",
+        definition: "(Delivered late by timestamp + undelivered orders past their estimated date) / all orders not canceled or unavailable."}
+    diagnostic: >-
+      Customer Service mixes two populations: shipments that arrived late, and open orders that
+      are overdue as of the last purchase date in the snapshot. The two count different things.
+    recommendation: >-
+      Keep the late delivery rate as delivered-only on a calendar-date basis. Catalogue 'open
+      overdue orders' as a separate KPI with an explicit as-of date.
+
+  - id: C-04
+    kpi: KPI-004
+    difference_type: [date basis, filter]
+    a: {variant: legacy_dax, report: "delivery-performance-pipeline: Power BI Late Shipments",
+        definition: "Count of shipments with days_late > 0 (calendar dates), after quality.py rejects."}
+    b: {variant: ops_simulated, report: "SIMULATED Ops weekly delivery report",
+        definition: "Count of delivered orders with delivered timestamp > estimated timestamp, no rejects."}
+    diagnostic: >-
+      Same cause as C-01. Same-day deliveries become 'late' under the timestamp rule.
+    recommendation: "Calendar-date basis, as in the legacy fact table (transform.py:84-85)."
+
+  - id: C-05
+    kpi: KPI-004
+    difference_type: [filter, date basis]
+    a: {variant: legacy_dax, report: "delivery-performance-pipeline: Power BI Late Shipments",
+        definition: "Delivered shipments that arrived after the promised calendar date."}
+    b: {variant: cs_simulated, report: "SIMULATED Customer Service review report",
+        definition: "Delivered late by timestamp, plus undelivered orders whose estimated date is before the snapshot's last purchase timestamp."}
+    diagnostic: >-
+      The CS count has two parts. Its delivered-late part is {KPI-004/diag_cs_delivered_late_part},
+      the same as the Ops timestamp count in C-04, so it already includes the same-day deliveries.
+      The other {diff:KPI-004/diag_cs_delivered_late_part/cs_simulated} are undelivered orders past
+      their estimated date.
+    recommendation: "As for C-03: a delivered-only late count, plus a separate 'open overdue orders' KPI."
+
+  - id: C-06
+    kpi: KPI-005
+    difference_type: [date basis, filter]
+    a: {variant: legacy_views, report: "delivery-performance-pipeline: SQL views + Power BI Avg Transit Days",
+        definition: "Elapsed fractional days from purchase to delivery, after quality.py rejects."}
+    b: {variant: ops_simulated, report: "SIMULATED Ops weekly delivery report",
+        definition: "T-SQL DATEDIFF(day) (midnights crossed) from purchase to delivery, no rejects."}
+    diagnostic: >-
+      Two effects almost cancel. Whole-day DATEDIFF on the legacy population gives
+      {KPI-005/diag_datediff_on_legacy_population} ({diff:KPI-005/legacy_views/diag_datediff_on_legacy_population}),
+      and keeping the rejected orders (including transits over 120 days) adds
+      {diff:KPI-005/diag_datediff_on_legacy_population/ops_simulated}. The small net gap hides two
+      real definitional differences.
+    recommendation: >-
+      Elapsed fractional days over the cleaned population (legacy definition). If whole days are
+      wanted for display, round the result, not each row.
+
+  - id: C-07
+    kpi: KPI-006
+    difference_type: [grain]
+    a: {variant: legacy_views, report: "delivery-performance-pipeline: Power BI Avg Promised Days / SQL views",
+        definition: "Mean of promised_days over every shipment."}
+    b: {variant: legacy_report_py, report: "delivery-performance-pipeline: report.py (findings.json avg_promised_days)",
+        definition: "Unweighted mean of the two group means in vw_late_breakdown (Late, On time)."}
+    diagnostic: >-
+      This conflict is inside the real legacy code, not between simulated teams. Averaging two
+      group averages gives the late group ({KPI-003/legacy_views} of shipments) half the weight.
+    recommendation: >-
+      Shipment-weighted mean (views and DAX). Treat report.py:79 as a defect and correct
+      findings.json.
+
+  - id: C-08
+    kpi: KPI-008
+    difference_type: [date basis, filter]
+    a: {variant: legacy_definition, report: "delivery-performance-pipeline: transform.py days_late / is_late (legacy definition applied)",
+        definition: "Average days_late (calendar days) over shipments with days_late > 0."}
+    b: {variant: ops_simulated, report: "SIMULATED Ops weekly delivery report",
+        definition: "Average DATEDIFF(day, estimated, delivered) over orders where delivered timestamp > estimated timestamp."}
+    diagnostic: >-
+      DATEDIFF(day) and calendar-date subtraction give the same number for any one order. The gap
+      comes from the late filter: the timestamp rule lets in same-day deliveries with 0 days late,
+      which pulls the average down.
+    recommendation: "Average over shipments with days_late > 0 (calendar basis), consistent with KPI-004."
+
+  - id: C-09
+    kpi: KPI-009
+    difference_type: [date basis, filter]
+    a: {variant: legacy_views, report: "delivery-performance-pipeline: SQL views + Power BI Avg Handling Days",
+        definition: "Approval -> carrier handoff, elapsed days. NULL where quality.py flags the stage as unreliable."}
+    b: {variant: ops_simulated, report: "SIMULATED Ops weekly delivery report ('handoff days')",
+        definition: "Purchase -> carrier handoff, DATEDIFF(day), no quality nulls."}
+    diagnostic: >-
+      Starting the clock at purchase on the legacy population gives
+      {KPI-009/diag_purchase_start_on_legacy_population}
+      ({diff:KPI-009/legacy_views/diag_purchase_start_on_legacy_population}), which covers the whole
+      gap. The difference is payment-approval time, which the seller does not control.
+    recommendation: >-
+      Approval -> handoff for seller handling (legacy). If Ops needs purchase -> handoff, catalogue
+      it separately as 'order-to-handoff time'.
+
+  - id: C-10
+    kpi: KPI-013
+    difference_type: [denominator, filter]
+    a: {variant: finance_simulated, report: "SIMULATED Finance monthly revenue report",
+        definition: "SUM(freight) / SUM(price), excluding canceled and unavailable orders."}
+    b: {variant: sales_simulated, report: "SIMULATED Sales dashboard extract",
+        definition: "SUM(freight) / SUM(price + freight), all order statuses."}
+    diagnostic: >-
+      Almost all of the gap is the denominator. The Sales formula on the Finance population gives
+      {KPI-013/diag_sales_formula_on_finance_population}.
+    recommendation: >-
+      These are two different ratios with one name. Keep Finance's freight / price as 'freight
+      ratio' and catalogue Sales's as 'freight share of GMV'. Owner to confirm.
+
+  - id: C-11
+    kpi: KPI-015
+    difference_type: [numerator, filter, date basis]
+    a: {variant: finance_simulated, report: "SIMULATED Finance monthly revenue report",
+        definition: "SUM(price + freight) excluding canceled and unavailable orders, by approval month."}
+    b: {variant: sales_simulated, report: "SIMULATED Sales dashboard extract",
+        definition: "SUM(price), every order status, by purchase month."}
+    diagnostic: >-
+      Leaving out freight explains most of it: price only on the Finance population is
+      {KPI-015/diag_price_only_on_finance_population}. Including canceled and unavailable orders
+      adds back {diff:KPI-015/diag_price_only_on_finance_population/sales_simulated}. Monthly
+      figures also shift between months because of purchase vs approval date
+      (detail_revenue_by_month.csv).
+    recommendation: >-
+      GMV = price + freight over orders not canceled or unavailable. Owner to choose purchase date
+      (commercial view) or approval date (finance view) and label the other.
+
+  - id: C-12
+    kpi: KPI-016
+    difference_type: [grain, numerator, filter]
+    a: {variant: finance_simulated, report: "SIMULATED Finance monthly revenue report",
+        definition: "AVG(price + freight) over order x item rows, i.e. an average item value."}
+    b: {variant: sales_simulated, report: "SIMULATED Sales dashboard extract",
+        definition: "SUM(price) / COUNT(DISTINCT order_id), every status."}
+    diagnostic: >-
+      The two reports land close together only by coincidence. Finance at the correct order grain
+      would be {KPI-016/diag_order_grain_on_finance_population}
+      ({diff:KPI-016/finance_simulated/diag_order_grain_on_finance_population} above its own figure).
+      The item-grain error and the missing freight in Sales pull in opposite directions.
+    recommendation: "Order grain: GMV / distinct orders over the same population as KPI-015."
+
+  - id: C-13
+    kpi: KPI-017
+    difference_type: [filter, date basis]
+    a: {variant: sales_simulated, report: "SIMULATED Sales dashboard extract",
+        definition: "Every order in the orders table, by purchase month."}
+    b: {variant: finance_simulated, report: "SIMULATED Finance monthly revenue report",
+        definition: "Distinct orders that have items, are approved, and are not canceled or unavailable, by approval month."}
+    diagnostic: >-
+      Totals differ because of the status filter. Within months, purchase vs approval date moves
+      {KPI-017/diag_max_monthly_shift_purchase_vs_approval} orders in the worst month
+      (detail_order_volume_by_month.csv).
+    recommendation: >-
+      'Orders placed' = all orders by purchase date (Sales). Rename Finance's count 'billable
+      orders'.
+
+  - id: C-14
+    kpi: KPI-017
+    difference_type: [filter, date basis]
+    a: {variant: sales_simulated, report: "SIMULATED Sales dashboard extract",
+        definition: "Every order, by purchase month."}
+    b: {variant: ops_simulated, report: "SIMULATED Ops weekly delivery report",
+        definition: "Orders with an approval timestamp, any status, by approval week."}
+    diagnostic: "Ops leaves out orders that were never approved and buckets by approval week."
+    recommendation: "As C-13. Rename Ops's count 'approved orders'."
+
+  - id: C-15
+    kpi: KPI-018
+    difference_type: [numerator]
+    a: {variant: finance_simulated, report: "SIMULATED Finance monthly revenue report",
+        definition: "Orders with status 'canceled' / all orders."}
+    b: {variant: cs_simulated, report: "SIMULATED Customer Service review report",
+        definition: "Orders with status 'canceled' or 'unavailable' / all orders."}
+    diagnostic: >-
+      Olist has about as many 'unavailable' orders as 'canceled' ones, so including them roughly
+      doubles the rate.
+    recommendation: >-
+      Business decision for the owner. Draft: cancellation rate = 'canceled' only, plus a separate
+      'unavailable rate', so neither hides the other.
+
+  - id: C-16
+    kpi: KPI-019
+    difference_type: [grain, filter]
+    a: {variant: legacy_dax, report: "delivery-performance-pipeline: Power BI Avg Review",
+        definition: "Mean of per-order average review scores, delivered and cleaned shipments only."}
+    b: {variant: cs_simulated, report: "SIMULATED Customer Service review report",
+        definition: "Mean over every review row, any order status."}
+    diagnostic: >-
+      The status filter accounts for most of the gap. Customer Service's review grain restricted
+      to delivered orders gives {KPI-019/diag_review_rows_delivered_only}, so canceled and
+      undelivered orders (which score low) pull the CS figure down.
+    recommendation: >-
+      Per-order grain over delivered orders for delivery reporting. Customer Service can keep an
+      all-reviews figure under a distinct name ('average review score, all reviews').
+
+  - id: C-17
+    kpi: KPI-020
+    difference_type: [date basis, grain]
+    a: {variant: legacy_views_late, report: "delivery-performance-pipeline: SQL view vw_review_by_lateness (buckets 3-5 pooled)",
+        definition: "Average per-order review for shipments with days_late > 0 (calendar)."}
+    b: {variant: cs_simulated_late, report: "SIMULATED Customer Service review report",
+        definition: "Average over review rows for delivered orders with delivered timestamp > estimated timestamp."}
+    diagnostic: >-
+      The timestamp rule adds same-day deliveries (0 days late) to the 'late' group. The legacy
+      view puts those in its '0-6 days early' bucket, which scores like an on-time bucket
+      (detail_review_by_lateness_buckets.csv), so they pull the CS 'late' average up. On-time groups barely differ
+      ({KPI-020/legacy_views_on_time} vs {KPI-020/cs_simulated_on_time}). The measured cost of
+      lateness is therefore understated under the CS definition.
+    recommendation: "Calendar-date basis, per-order grain (legacy view)."
