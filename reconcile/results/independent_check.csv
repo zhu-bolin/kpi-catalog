@@ -1,0 +1,62 @@
+check_id,kpi_id,variant_id,method,independent_value,independent_n,reconcile_value,reconcile_n,rel_diff,match
+V01,KPI-002,legacy_views,views.sql:11 AVG(CASE is_late 0.0 ELSE 1.0) over the legacy pandas fact,0.932684828938,96427,0.932684828938,96427,<1e-9,True
+V02,KPI-002,legacy_views,"DAX :35 DIVIDE([Shipments] - [Late Shipments], [Shipments])",0.932684828938,96427,0.932684828938,96427,<1e-9,True
+V03,KPI-002,legacy_report_py,"report.py:33,71,74 months with >= 500 shipments, shipment-weighted",0.932529118136,96160,0.932529118136,96160,<1e-9,True
+V04,KPI-002,diag_timestamp_on_legacy_population,Ops rule delivered <= estimated (timestamps) over the legacy fact,0.91928609207,96427,0.91928609207,96427,<1e-9,True
+V05,KPI-003,legacy_views,views.sql:42 AVG(CASE is_late 1.0 ELSE 0.0) over the legacy fact,0.067315171062,96427,0.067315171062,96427,<1e-9,True
+V06,KPI-004,legacy_dax,"DAX :33 CALCULATE(COUNTROWS, is_late = TRUE)",6491,96427,6491,96427,<1e-9,True
+V07,KPI-004,legacy_dax,views.sql:52-53 vw_late_breakdown shipments for outcome 'Late',6491,96427,6491,96427,<1e-9,True
+V08,KPI-005,legacy_views,views.sql:13 / DAX :39 AVERAGE(transit_days),12.4913891255,96427,12.4913891255,96427,<1e-9,True
+V09,KPI-005,diag_datediff_on_legacy_population,"DATEDIFF(day, purchase, delivered) over the legacy fact",12.429993674,96427,12.429993674,96427,<1e-9,True
+V10,KPI-006,legacy_views,"views.sql:12 / DAX :37 AVERAGE(promised_days), shipment-weighted",23.7334370045,96427,23.7334370045,96427,<1e-9,True
+V11,KPI-006,legacy_report_py,report.py:79 mean of the two vw_late_breakdown avg_promised_days rows,23.2065194722,96427,23.2065194722,96427,<1e-9,True
+V12,KPI-007,legacy_dax,DAX :41 [Avg Promised Days] - [Avg Transit Days],11.2420478791,96427,11.2420478791,96427,<1e-9,True
+V13,KPI-008,legacy_definition,transform.py:84-85 AVG(days_late) where days_late > 0,9.81944230473,6491,9.81944230473,6491,<1e-9,True
+V14,KPI-009,legacy_views,"views.sql:43 / DAX :43 AVERAGE(handling_days), quality nulls ignored",2.85111676641,95062,2.85111676641,95062,<1e-9,True
+V15,KPI-009,diag_purchase_start_on_legacy_population,"transform.py:80 elapsed days with purchase as start, legacy fact (definition clarified, C-09)",3.22527782411,96426,3.22527782411,96426,<1e-9,True
+V16,KPI-019,legacy_dax,"DAX :49 AVERAGE(review_score) (per-order mean, transform.py:87-88)",4.15665271151,95783,4.15665271151,95783,<1e-9,True
+V17,KPI-020,legacy_views_late,views.sql:61-81 per-order review over the rows directly,2.26711356467,6340,2.26711356467,6340,<1e-9,True
+V18,KPI-020,legacy_views_late,views.sql:61-81 buckets 3-5 pooled by shipment weight,2.26711356467,6340,2.26711356467,6340,<1e-9,True
+V19,KPI-020,legacy_views_on_time,views.sql:61-81 per-order review over the rows directly,4.29058916479,89443,4.29058916479,89443,<1e-9,True
+V20,KPI-020,legacy_views_on_time,views.sql:61-81 buckets 1-2 pooled by shipment weight,4.29058916479,89443,4.29058916479,89443,<1e-9,True
+V21,KPI-002,ops_simulated,simulated_legacy/ops_weekly_delivery_report.sql:19-20 SUM(delivered <= estimated) / COUNT(*),0.918876334612,96470,0.918876334612,96470,<1e-9,True
+V22,KPI-004,ops_simulated,"simulated_legacy/ops_weekly_delivery_report.sql:17-18 SUM(delivered > estimated), section 1",7826,96470,7826,96470,<1e-9,True
+V23,KPI-004,ops_simulated,"simulated_legacy/ops_weekly_delivery_report.sql:31 COUNT(*), section 2 (same count, other query)",7826,,7826,96470,<1e-9,True
+V24,KPI-005,ops_simulated,"simulated_legacy/ops_weekly_delivery_report.sql:21 AVG(DATEDIFF(day, purchase, delivered))",12.4968487613,96470,12.4968487613,96470,<1e-9,True
+V25,KPI-008,ops_simulated,"simulated_legacy/ops_weekly_delivery_report.sql:32 AVG(DATEDIFF(day, estimated, delivered))",8.86685407616,7826,8.86685407616,7826,<1e-9,True
+V26,KPI-009,ops_simulated,"simulated_legacy/ops_weekly_delivery_report.sql:22 AVG(DATEDIFF(day, purchase, carrier)), NULLs ignored",3.21391327784,96469,3.21391327784,96469,<1e-9,True
+V27,KPI-011,ops_simulated,simulated_legacy/ops_weekly_delivery_report.sql:42-43 SUM(carrier <= shipping_limit_date) / COUNT(*) over item rows,0.906483275912,111456,0.906483275912,111456,<1e-9,True
+V28,KPI-017,ops_simulated,simulated_legacy/ops_weekly_delivery_report.sql:51-53 COUNT(*) where approved IS NOT NULL,99281,99281,99281,99281,<1e-9,True
+V29,KPI-017,diag_max_monthly_shift_purchase_vs_approval,"approved orders: max |purchase-month count - approval-month count|; n = orders whose months differ (definition clarified, C-13)",194,1684,194,1684,<1e-9,True
+V30,KPI-013,finance_simulated,simulated_legacy/finance_monthly_revenue_report.sql:18 SUM(freight) / SUM(price),0.166077737309,112086,0.166077737308,112086,<1e-9,True
+V31,KPI-015,finance_simulated,simulated_legacy/finance_monthly_revenue_report.sql:16 SUM(price + freight),15733572.43,98185,15733572.43,98185,<1e-9,True
+V32,KPI-016,finance_simulated,simulated_legacy/finance_monthly_revenue_report.sql:17 AVG(price + freight) over item rows,140.370540745,112086,140.370540745,112086,<1e-9,True
+V33,KPI-017,finance_simulated,simulated_legacy/finance_monthly_revenue_report.sql:15 COUNT(DISTINCT order_id),98185,98185,98185,98185,<1e-9,True
+V34,KPI-018,finance_simulated,simulated_legacy/finance_monthly_revenue_report.sql:30 canceled / COUNT(*),0.00628513389849,99441,0.00628513389849,99441,<1e-9,True
+V35,KPI-013,sales_simulated,simulated_legacy/sales_dashboard_extract.sql:26 SUM(freight) / SUM(price + freight),0.142134122686,112650,0.142134122686,112650,<1e-9,True
+V36,KPI-015,sales_simulated,simulated_legacy/sales_dashboard_extract.sql:24 SUM(price),13591643.7,98666,13591643.7,98666,<1e-9,True
+V37,KPI-016,sales_simulated,simulated_legacy/sales_dashboard_extract.sql:25 SUM(price) / COUNT(DISTINCT order_id),137.754076379,98666,137.754076379,98666,<1e-9,True
+V38,KPI-017,sales_simulated,simulated_legacy/sales_dashboard_extract.sql:15 COUNT(*) over all orders,99441,99441,99441,99441,<1e-9,True
+V39,KPI-013,diag_sales_formula_on_finance_population,simulated_legacy/sales_dashboard_extract.sql:26 formula over the simulated_legacy/finance_monthly_revenue_report.sql:21-22 population,0.142424241536,112086,0.142424241536,112086,<1e-9,True
+V40,KPI-015,diag_price_only_on_finance_population,simulated_legacy/sales_dashboard_extract.sql:24 SUM(price) over the simulated_legacy/finance_monthly_revenue_report.sql:21-22 population,13492730.31,98185,13492730.31,98185,<1e-9,True
+V41,KPI-016,diag_order_grain_on_finance_population,"simulated_legacy/finance_monthly_revenue_report.sql:16 GMV / COUNT(DISTINCT order_id), Finance population",160.244155726,98185,160.244155726,98185,<1e-9,True
+V42,KPI-019,cs_simulated,simulated_legacy/customer_service_review_report.sql:16-17 AVG(review_score) over every review row,4.08642062404,99224,4.08642062404,99224,<1e-9,True
+V43,KPI-019,diag_review_rows_delivered_only,"simulated_legacy/customer_service_review_report.sql:16-17 grain, orders with status delivered (transform.py:59)",4.15571652432,96361,4.15571652432,96361,<1e-9,True
+V44,KPI-020,cs_simulated_late,"simulated_legacy/customer_service_review_report.sql:22-25 review rows, delivered > estimated",2.56649350649,7700,2.56649350649,7700,<1e-9,True
+V45,KPI-020,cs_simulated_on_time,"simulated_legacy/customer_service_review_report.sql:22-25 review rows, ELSE branch",4.29371820469,88653,4.29371820469,88653,<1e-9,True
+V46,KPI-003,cs_simulated,simulated_legacy/customer_service_review_report.sql:40-43 late (delivered late or overdue at @as_of) / COUNT(*),0.0973759507978,98207,0.0973759507978,98207,<1e-9,True
+V47,KPI-004,cs_simulated,simulated_legacy/customer_service_review_report.sql:35-38 late orders incl. overdue undelivered at @as_of,9563,98207,9563,98207,<1e-9,True
+V48,KPI-004,diag_cs_delivered_late_part,simulated_legacy/customer_service_review_report.sql:35 first WHEN branch only (delivered > estimated),7826,98207,7826,98207,<1e-9,True
+V49,KPI-018,cs_simulated,simulated_legacy/customer_service_review_report.sql:50-51 canceled or unavailable / COUNT(*),0.0124093683692,99441,0.0124093683692,99441,<1e-9,True
+D01,KPI-021,detail_dq_summary.csv#orders,"every row of the breakdown, recomputed in pandas",,7,,7,<1e-9,True
+D02,KPI-002,detail_ops_weekly_on_time.csv#orders_delivered,"every row of the breakdown, recomputed in pandas",,92,,92,<1e-9,True
+D03,KPI-002,detail_ops_weekly_on_time.csv#on_time_rate,"every row of the breakdown, recomputed in pandas",,92,,92,<1e-9,True
+D04,KPI-017,detail_order_volume_by_month.csv#sales_orders_purchase_month,"every row of the breakdown, recomputed in pandas",,25,,25,<1e-9,True
+D05,KPI-017,detail_order_volume_by_month.csv#finance_orders_approval_month,"every row of the breakdown, recomputed in pandas",,25,,25,<1e-9,True
+D06,KPI-017,detail_order_volume_by_month.csv#ops_orders_approval_month,"every row of the breakdown, recomputed in pandas",,25,,25,<1e-9,True
+D07,KPI-015/KPI-016,detail_revenue_by_month.csv#finance_gmv_approval_month,"every row of the breakdown, recomputed in pandas",,24,,24,<1e-9,True
+D08,KPI-015/KPI-016,detail_revenue_by_month.csv#sales_gmv_purchase_month,"every row of the breakdown, recomputed in pandas",,24,,24,<1e-9,True
+D09,KPI-015/KPI-016,detail_revenue_by_month.csv#finance_aov_item_grain,"every row of the breakdown, recomputed in pandas",,24,,24,<1e-9,True
+D10,KPI-015/KPI-016,detail_revenue_by_month.csv#sales_aov_order_grain,"every row of the breakdown, recomputed in pandas",,24,,24,<1e-9,True
+D11,KPI-020,detail_review_by_lateness_buckets.csv#shipments,"every row of the breakdown, recomputed in pandas",,5,,5,<1e-9,True
+D12,KPI-020,detail_review_by_lateness_buckets.csv#avg_review_score,"every row of the breakdown, recomputed in pandas",,5,,5,<1e-9,True

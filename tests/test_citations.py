@@ -59,7 +59,7 @@ def test_copied_sources_are_unmodified():
     import hashlib
     readme = (ROOT / "sources" / "README.md").read_text(encoding="utf-8")
     rows = re.findall(r"\| `([^`]+)` \|[^|]*\| `([0-9a-f]{64})` \|", readme)
-    assert len(rows) == 5
+    assert len(rows) == 7
     for rel, sha in rows:
         data = (ROOT / "sources" / "delivery-performance-pipeline" / rel).read_bytes()
         assert hashlib.sha256(data).hexdigest() == sha, f"{rel} differs from the recorded copy"

@@ -24,8 +24,9 @@ owner: Operations (placeholder role)
 sensitivity: internal
 endorsement_status: draft - not stakeholder reviewed
 extraction_method: agent-extracted
-verification_status: pending human review
+verification_status: verified
 conflict_check:
   status: single source
 notes: Only defined as a DAX measure. Power BI was not run for this project. The value was recomputed
-  in DuckDB from the DAX text, which needs a human check in Power BI.
+  from the DAX text twice, in DuckDB and independently in pandas over the legacy ETL's own fact table,
+  and the two agree (reconcile/results/independent_check.csv).

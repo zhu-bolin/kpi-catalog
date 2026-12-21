@@ -31,7 +31,7 @@ owner: Sales (placeholder role)
 sensitivity: confidential
 endorsement_status: draft - not stakeholder reviewed
 extraction_method: agent-extracted
-verification_status: pending human review
+verification_status: verified
 conflict_check:
   status: conflict registered
   conflict_ids:

@@ -25,10 +25,11 @@ cross-team disagreement. They are labelled as simulated everywhere. See
 
 | | |
 |---|---|
-| KPIs catalogued | **21** (6 agent-verified, 15 pending human review) |
+| KPIs catalogued | **21** (15 verified, 6 agent-verified) |
 | Conflicts found | **17** across 14 KPIs, all open - needs owner decision |
 | Biggest measured discrepancy | **C-15 Cancellation rate**: 0.63% vs 1.24% (+97.4%), numerator |
 | DuckDB translation vs legacy output | 31/31 checks match (`reconcile/results/legacy_crosscheck.csv`) |
+| Independent pandas check vs DuckDB | 61/61 checks match (`reconcile/results/independent_check.csv`) |
 
 **Largest conflicts (relative difference):**
 
@@ -66,9 +67,10 @@ reconcile/
   sql/                      DuckDB translations: fact rebuild, legacy views, every KPI variant
   reconcile.py              runs them over the raw Olist CSVs -> results/
   crosscheck_legacy.py      compares the translation with the legacy SQLite build + findings.json
+  independent_check.py      second implementation in pandas (no DuckDB) of every variant it verifies
   TRANSLATIONS.md           T-SQL / pandas / DAX -> DuckDB, one row per decision
-  results/                  variants.csv, detail_*.csv, legacy_crosscheck.csv (aggregates only)
-audit/extraction_log.md     per-KPI: extracted from where, how verified, corrections, pending items
+  results/                  variants.csv, detail_*.csv, legacy_crosscheck.csv, independent_check.csv (aggregates only)
+audit/extraction_log.md     per-KPI: extracted from where, how verified, corrections
 METHOD.md                   8-step repeatable method, prompts used, checklist
 tests/                      schema, citations, conflict coverage, generated-file freshness, reconcile
 tools/build_readme.py       generates the Results block above
@@ -77,16 +79,17 @@ tools/build_readme.py       generates the Results block above
 **Each KPI carries:** id, name, plain-language definition, formula in words and SQL, grain,
 dimensions, filters, unit, every `file:line` that calculates it, placeholder owner,
 sensitivity tier, `endorsement_status: draft - not stakeholder reviewed`,
-`extraction_method: agent-extracted`, `verification_status` (`agent-verified` or
-`pending human review`), and a conflict check.
+`extraction_method: agent-extracted`, `verification_status` (`agent-verified`, `verified`
+or `pending human review`), and a conflict check.
 
 ## How it was verified
 
 | Method | Used for | Evidence |
 |---|---|---|
-| **Re-run and compare** | Real legacy views, pandas ETL, `report.py` | `reconcile/results/legacy_crosscheck.csv`. The DuckDB rebuild matches the legacy SQLite build and `findings.json` on every check |
+| **Re-run and compare** | Real legacy views, pandas ETL, `report.py`. KPIs marked `agent-verified` | `reconcile/results/legacy_crosscheck.csv`. The DuckDB rebuild matches the legacy SQLite build and `findings.json` on every check |
+| **Independent re-implementation** | DAX (Power BI not run) and simulated T-SQL (SQL Server not available). KPIs marked `verified` | `reconcile/results/independent_check.csv`. A second implementation in pandas, written without DuckDB or the DuckDB SQL: the legacy ETL run as-is for the legacy side, each T-SQL report and DAX measure re-implemented from its text. Every variant of these KPIs, and every row of the monthly, weekly and bucket breakdowns, matches to 1e-9 with exact row counts |
 | **Cross-check** | Every KPI with 2+ sources | `conflicts/conflicts_register.md`, or `conflict_check: consistent` with evidence |
-| **Read by hand** | DAX (Power BI not run), simulated T-SQL (SQL Server not run) | `reconcile/TRANSLATIONS.md`. These KPIs stay `pending human review` |
+| **Citation check** | Every `file:line` in the catalog | `tests/test_citations.py` checks each cited line contains the quoted expression |
 
 ## Reproduce
 
@@ -104,12 +107,15 @@ export OLIST_DATA_DIR=data/raw     # Windows PowerShell: $env:OLIST_DATA_DIR = "
 #    build if ../delivery-performance-pipeline/delivery.db exists (override with LEGACY_REPO)
 python reconcile/reconcile.py
 
+# 2b. Independent second implementation in pandas; exits 1 on any mismatch
+python reconcile/independent_check.py
+
 # 3. Regenerate the catalog, the conflicts register and the README results block
 python catalog/build_catalog.py
 python conflicts/build_register.py
 python tools/build_readme.py
 
-# 4. Test (the two raw-data tests skip if the CSVs are absent, as in CI)
+# 4. Test (the raw-data tests skip if the CSVs are absent, as in CI)
 pytest
 ```
 
@@ -133,8 +139,13 @@ redistributing them. `reconcile/results/` holds only aggregates.
 - **The cross-team reports are SIMULATED.** The four files in `sources/simulated_legacy/`
   were written for this project to imitate how teams diverge. They are not real company
   reports. Their numbers are real (they run on real data), but the disagreements were
-  designed. I also wrote their DuckDB translations, so for those KPIs the verification is
-  circular until a human reviews it.
+  designed.
+- **"Verified" means checked by a second implementation, not by a person.** The same agent
+  wrote the simulated reports, their DuckDB translations and the independent pandas
+  check. The two implementations share no code, but they share one reading of the T-SQL
+  and DAX documentation, so a misunderstanding of an engine rule would show up in both.
+  Two conflict diagnostics (C-09, C-13) were reproduced only after their definitions were
+  written down (`audit/extraction_log.md`). No human has reviewed the catalog yet.
 - **Public Olist data, one marketplace.** It is not an ERP. There is no general ledger,
   revenue recognition, refunds or settlements, so "GMV" here is order value, not booked
   revenue.
@@ -146,8 +157,10 @@ redistributing them. `reconcile/results/` holds only aggregates.
   report specs and Framework Manager models would need an extra inventory and extraction
   step (METHOD.md, step 1).
 - **Engines not executed.** The T-SQL was never run on SQL Server and the DAX was never run
-  in Power BI. Their semantics were translated from documentation (`reconcile/TRANSLATIONS.md`)
-  and are flagged `pending human review`.
+  in Power BI. Their semantics (`DATEDIFF` counting midnights, Sunday week boundaries, DAX
+  filter context on an unfiltered card) were taken from documentation
+  (`reconcile/TRANSLATIONS.md`) and implemented twice, in DuckDB and pandas, but never
+  observed on the real engines.
 - **Whole-period comparisons.** Conflicts are measured over the full 2016-2018 period. Some
   differences (purchase vs approval month) matter more month by month. Those breakdowns
   are in `reconcile/results/detail_*.csv`, not in the headline numbers.

@@ -47,7 +47,7 @@
     "sensitivity": {"enum": ["public", "internal", "confidential"]},
     "endorsement_status": {"const": "draft - not stakeholder reviewed"},
     "extraction_method": {"const": "agent-extracted"},
-    "verification_status": {"enum": ["agent-verified", "pending human review"]},
+    "verification_status": {"enum": ["agent-verified", "verified", "pending human review"]},
     "conflict_check": {
       "type": "object",
       "additionalProperties": false,

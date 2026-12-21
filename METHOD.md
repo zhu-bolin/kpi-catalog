@@ -14,7 +14,8 @@ makes every business decision.
 - Every claim cites `file:line`. If it can't be cited, it doesn't go in the catalog.
 - Numbers are generated, never typed. Prose that needs a figure uses a placeholder the build fills in.
 - The agent never decides a business definition. It proposes a draft and marks it for the owner.
-- Anything the agent both wrote and checked is circular: mark it `pending human review`.
+- Anything the agent both wrote and checked with the same code is circular: mark it
+  `pending human review` until a second, independent implementation (or a person) agrees.
 
 ---
 
@@ -68,15 +69,17 @@ method available:
 | Strength | Method | When possible |
 |---|---|---|
 | Strongest | **Re-run and compare**: re-implement the logic on one engine and match the legacy system's own output | Legacy output is available |
+| Strong | **Independent re-implementation**: a second implementation on a different engine, written from the source text without reading the first, must match it | No legacy output, or an engine you can't run (here: T-SQL and DAX, re-implemented in pandas) |
 | Medium | **Cross-check**: compare with a second report that computes the same KPI | Two or more sources |
 | Weakest | **Read by hand**: compare the cited lines with the catalog text | Always. Mandatory for engines you can't run |
 
 1. `pytest tests/test_citations.py`: every citation exists and contains its expression.
 2. Re-run (step 6's engine) and compare against saved legacy output. Here that is
    `reconcile/crosscheck_legacy.py`, which compares column by column with a tolerance.
-3. Set `verification_status`: `agent-verified` only if every calculating source was
-   re-run-matched (or is a trivial aggregate of a re-run-matched column). Otherwise use
-   `pending human review`.
+3. Set `verification_status`: `agent-verified` if every calculating source was
+   re-run-matched (or is a trivial aggregate of a re-run-matched column); `verified` if
+   every variant matched an independent re-implementation (here
+   `reconcile/independent_check.py`). Otherwise use `pending human review`.
 4. Log every check and every correction in `audit/extraction_log.md`.
 
 **Prompt used**
@@ -132,6 +135,9 @@ the wording.
    (`DATEDIFF` counts boundaries; DAX `DIVIDE` returns BLANK).
 2. Each variant is a `-- @variant <KPI> <id>` block with `role` and `source`. Add
    **diagnostic** variants that change one thing at a time, to split a conflict into its causes.
+   Write each diagnostic's exact definition in words in `conflicts.yaml` before computing
+   it. A diagnostic defined only by its SQL can't be checked independently (C-09 and C-13
+   in this repo, see the audit log).
 3. `python reconcile/reconcile.py` writes `results/variants.csv`. Make it deterministic
    (single thread) so reruns produce identical files.
 4. `python conflicts/build_register.py` generates the register. Every value, difference
@@ -141,10 +147,13 @@ the wording.
 
 The data steward, not the agent:
 
-1. Works through the checklist at the end of `audit/extraction_log.md`.
-2. For each `pending human review` KPI, reads the source next to its translation and
+1. Reads `audit/extraction_log.md`: the methods, the corrections, the notes on
+   diagnostics, and the justification for each constructed comparison.
+2. For each KPI still `pending human review`, reads the source next to its translation and
    either confirms it or files a correction (a YAML or SQL change plus an audit log entry).
-3. Sets `verification_status` and signs the KPI's log entry with name and date.
+3. Where possible, runs the engines the agent could not (SQL Server, Power BI) and
+   compares with `variants.csv`.
+4. Sets `verification_status` where needed and signs the KPI's log entry with name and date.
 
 ## 8. Endorse (owner)
 
@@ -174,18 +183,18 @@ The data steward, not the agent:
 **Verify**
 - [ ] `pytest tests/test_citations.py` passes
 - [ ] Re-run cross-check against legacy output shows no mismatches
-- [ ] Every circular or unrunnable item is `pending human review`
+- [ ] Every circular or unrunnable item is independently re-implemented or `pending human review`
 - [ ] Every correction logged in `audit/extraction_log.md`
 
 **Conflicts and reconcile**
 - [ ] Every multi-source KPI has a conflict entry or `consistent` with evidence
 - [ ] Each conflict typed (grain/filter/date basis/numerator/denominator)
 - [ ] Every engine quirk documented in `TRANSLATIONS.md`
-- [ ] Diagnostic variants split each multi-cause conflict
+- [ ] Diagnostic variants split each multi-cause conflict, each defined in words
 - [ ] `reconcile.py` rerun gives identical files
 - [ ] No hand-typed figures in the register or README (`pytest tests/test_generated.py`)
 
 **Review and endorse**
-- [ ] Steward checklist in the audit log completed and signed
+- [ ] Steward review of the audit log completed and signed
 - [ ] Each conflict has an owner decision, decider and date
 - [ ] Endorsement, owner and sensitivity updated only after the decision

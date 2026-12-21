@@ -157,7 +157,7 @@
 
 **Measured impact:** +0.36 days (+12.7% relative to A).
 
-**Why:** Starting the clock at purchase on the legacy population gives 3.23 days (+0.37 days), which covers the whole gap. The difference is payment-approval time, which the seller does not control.
+**Why:** Starting the clock at purchase on the legacy population gives 3.23 days (+0.37 days), which covers the whole gap. The difference is payment-approval time, which the seller does not control. Diagnostic definition: the legacy handling formula (transform.py:80) with only the start of the clock moved from approval to purchase, i.e. elapsed fractional days from order_purchase_timestamp to order_delivered_carrier_date, averaged over legacy fact rows that have a carrier date. It is not the Ops DATEDIFF(day) count.
 
 **Recommended definition (draft):** Approval -> handoff for seller handling (legacy). If Ops needs purchase -> handoff, catalogue it separately as 'order-to-handoff time'.
 
@@ -217,7 +217,7 @@
 
 **Measured impact:** -1,256 (-1.3% relative to A).
 
-**Why:** Totals differ because of the status filter. Within months, purchase vs approval date moves 194 orders in the worst month (detail_order_volume_by_month.csv).
+**Why:** Totals differ because of the status filter. Within months, purchase vs approval date moves 194 orders in the worst month (detail_order_volume_by_month.csv). Diagnostic definition: take every order with an approval timestamp (any status), count those orders per purchase month and per approval month, and report the largest absolute difference between the two counts in any calendar month. The population is held fixed so only the date basis varies; it is not Sales minus Ops, which would also count orders that were never approved.
 
 **Recommended definition (draft):** 'Orders placed' = all orders by purchase date (Sales). Rename Finance's count 'billable orders'.
 

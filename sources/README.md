@@ -21,16 +21,23 @@ Power BI).
 | `src/dpp/report.py` | Headline figures written to `findings.json` | `ce0abe9949ad8f9a0783c07a75e053bd64aafc01b152edae2eefe0c143510512` |
 | `src/dpp/quality.py` | Reject/null rules that decide which orders every KPI counts | `8a9b3f953d952c491124af3d5801ee88edc20b2b6d99d8f36dd16594097ca80a` |
 | `powerbi/README.md` | DAX measures for the Power BI dashboard | `4f0c4ce7b81f6fdacf82a05766a780d90134e98b8e607f445de8dd0e430437c2` |
+| `src/dpp/config.py` | Thresholds `transform.py` and `quality.py` import (120-day transit limit, Brazil bounding box) | `4415652f066fce3c3acf2c2b270883195c70c3bb3b954df90ca76dbd68e198af` |
+| `src/dpp/extract.py` | How the legacy ETL reads the CSVs and parses order dates | `2b729958d598fdf0914b873e27a0954078b55b8352b7d574c020946e97c903a5` |
 
 `powerbi/README.md` is included because its DAX measures are a third
 implementation of the same KPIs, alongside the SQL views and the Python. A
 catalog has to cite every place a KPI is calculated.
 
+`config.py` and `extract.py` were added on 2026-12-21, from the same commit, so that
+`reconcile/independent_check.py` can run the legacy pandas ETL itself (`extract` →
+`transform` → `quality`) as a check that does not depend on the DuckDB translation.
+
 To check the copies against the source repo:
 
 ```bash
 cd ../delivery-performance-pipeline && git checkout 3812a8c
-sha256sum sql/views.sql src/dpp/transform.py src/dpp/report.py src/dpp/quality.py powerbi/README.md
+sha256sum sql/views.sql src/dpp/transform.py src/dpp/report.py src/dpp/quality.py powerbi/README.md \
+          src/dpp/config.py src/dpp/extract.py
 ```
 
 ## 2. SIMULATED legacy reports: `simulated_legacy/`

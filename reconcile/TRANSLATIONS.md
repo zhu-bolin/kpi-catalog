@@ -10,8 +10,8 @@ how it was checked. The queries themselves are in `reconcile/sql/`. Each
 | Source | Engine it was written for | How the DuckDB version was checked |
 |---|---|---|
 | `views.sql`, `transform.py`, `quality.py`, `report.py` | SQL Server/SQLite + pandas | **Re-ran and compared:** `crosscheck_legacy.py` compares the DuckDB output with the legacy pipeline's own SQLite build and `findings.json`. 31/31 checks match (`results/legacy_crosscheck.csv`). |
-| `powerbi/README.md` (DAX) | Power BI | **Read by hand only.** Power BI was not run. Each measure is a one-line aggregate of a fact column, and its SQL equivalent is listed below. |
-| `simulated_legacy/*.sql` (T-SQL) | SQL Server | **Read by hand only.** No SQL Server instance was used. T-SQL semantics were translated from documented behaviour (below). The agent wrote both the simulated report and its translation, so the check is not independent: **pending human review**. |
+| `powerbi/README.md` (DAX) | Power BI | **Independent pandas re-implementation.** Power BI was not run. Each measure is a one-line aggregate of a fact column, and its SQL equivalent is listed below. `independent_check.py` recomputes each measure from the DAX text in pandas, over the fact table built by the legacy ETL itself, and matches (`results/independent_check.csv`). |
+| `simulated_legacy/*.sql` (T-SQL) | SQL Server | **Independent pandas re-implementation.** No SQL Server instance was available. T-SQL semantics were translated from documented behaviour (below). `independent_check.py` re-implements each report from the T-SQL alone, without reading `reconcile/sql/`, and matches. The same agent wrote the simulated reports, this translation and the re-implementation, and both implementations rely on the same reading of the T-SQL documentation, so engine behaviour is still not observed. |
 
 ## transform.py / quality.py → `01_fact_shipment.sql`
 

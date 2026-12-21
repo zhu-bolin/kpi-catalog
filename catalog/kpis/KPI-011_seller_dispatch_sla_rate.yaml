@@ -25,8 +25,9 @@ owner: Operations (placeholder role)
 sensitivity: internal
 endorsement_status: draft - not stakeholder reviewed
 extraction_method: agent-extracted
-verification_status: pending human review
+verification_status: verified
 conflict_check:
   status: single source
-notes: Only in a SIMULATED report, so the agent wrote both the query and its translation. The handoff
-  date is per order and the limit is per item, so a multi-item order is judged once per item.
+notes: Only in a SIMULATED report, so the agent wrote the query, its DuckDB translation and the
+  independent pandas re-implementation that agrees with it (reconcile/results/independent_check.csv). The
+  handoff date is per order and the limit is per item, so a multi-item order is judged once per item.

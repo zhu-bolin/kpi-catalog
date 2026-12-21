@@ -11,11 +11,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from catalog.build_catalog import load_kpis  # noqa: E402
+from catalog.build_catalog import load_kpis, verification_summary  # noqa: E402
 from conflicts.build_register import build, load_variants, ranked  # noqa: E402
 
 README = ROOT / "README.md"
 CROSSCHECK = ROOT / "reconcile" / "results" / "legacy_crosscheck.csv"
+INDEPENDENT = ROOT / "reconcile" / "results" / "independent_check.csv"
 START, END = "<!-- results:start -->", "<!-- results:end -->"
 
 
@@ -23,10 +24,12 @@ def render() -> str:
     kpis = load_kpis()
     rows = build({k["id"]: k for k in kpis}, load_variants())
     top = ranked(rows)
-    verified = sum(k["verification_status"] == "agent-verified" for k in kpis)
     with open(CROSSCHECK, encoding="utf-8") as fh:
         checks = list(csv.DictReader(fh))
     matched = sum(c["match"] == "True" for c in checks)
+    with open(INDEPENDENT, encoding="utf-8") as fh:
+        ind = list(csv.DictReader(fh))
+    ind_matched = sum(c["match"] == "True" for c in ind)
     big = top[0]
     lines = [
         START,
@@ -34,12 +37,14 @@ def render() -> str:
         "",
         "| | |",
         "|---|---|",
-        f"| KPIs catalogued | **{len(kpis)}** ({verified} agent-verified, {len(kpis) - verified} pending human review) |",
+        f"| KPIs catalogued | **{len(kpis)}** ({verification_summary(kpis)}) |",
         f"| Conflicts found | **{len(rows)}** across {len({r['kpi_id'] for r in rows})} KPIs, all open - needs owner decision |",
         f"| Biggest measured discrepancy | **{big['conflict_id']} {big['kpi_name']}**: {big['report_a_value']} vs "
         f"{big['report_b_value']} ({big['rel_difference_pct']}), {big['difference_type']} |",
         f"| DuckDB translation vs legacy output | {matched}/{len(checks)} checks match "
         f"(`reconcile/results/legacy_crosscheck.csv`) |",
+        f"| Independent pandas check vs DuckDB | {ind_matched}/{len(ind)} checks match "
+        f"(`reconcile/results/independent_check.csv`) |",
         "",
         "**Largest conflicts (relative difference):**",
         "",
