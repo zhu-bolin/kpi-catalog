@@ -25,7 +25,7 @@ cross-team disagreement. They are labelled as simulated everywhere. See
 
 | | |
 |---|---|
-| KPIs catalogued | **21** (all verified: 6 by legacy rerun, 16 by independent re-implementation) |
+| KPIs catalogued | **21** (all verified: 5 by legacy rerun, 15 by independent re-implementation, 1 by both) |
 | Conflicts found | **17** across 14 KPIs, all open - needs owner decision |
 | Biggest measured discrepancy | **C-15 Cancellation rate**: 0.63% vs 1.24% (+97.4%), numerator |
 | DuckDB translation vs legacy output | 31/31 checks match (`reconcile/results/legacy_crosscheck.csv`) |
@@ -144,9 +144,7 @@ redistributing them. `reconcile/results/` holds only aggregates.
 - **Verification is automated.** Each KPI is verified by one or both of two automated
   checks: a rerun of the legacy logic compared with the legacy pipeline's own output (its
   SQLite build and `findings.json`), and an independent re-implementation in pandas that
-  never reads the DuckDB code. `verification_method` in each KPI says which. Two conflict
-  diagnostics (C-09, C-13) were reproduced only after their definitions were written
-  down (`audit/extraction_log.md`).
+  never reads the DuckDB code. `verification_method` in each KPI says which.
 - **Public Olist data, one marketplace.** It is not an ERP. There is no general ledger,
   revenue recognition, refunds or settlements, so "GMV" here is order value, not booked
   revenue.

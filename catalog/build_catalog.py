@@ -30,10 +30,12 @@ METHODS = ["legacy rerun", "independent re-implementation"]
 
 
 def verification_summary(kpis: list[dict]) -> str:
-    """e.g. 'all verified: 6 by legacy rerun, 16 by independent re-implementation'.
-    A KPI verified by both methods counts under both."""
+    """e.g. 'all verified: 5 by legacy rerun, 15 by independent re-implementation, 1 by both'.
+    Each KPI is counted once, so the counts add up to the number of verified KPIs."""
     verified = [k for k in kpis if k["verification_status"] == "verified"]
-    by = ", ".join(f"{sum(m in k['verification_method'] for k in verified)} by {m}" for m in METHODS)
+    only = [sum(k["verification_method"] == [m] for k in verified) for m in METHODS]
+    both = sum(set(k["verification_method"]) == set(METHODS) for k in verified)
+    by = ", ".join(f"{n} by {m}" for n, m in zip(only, METHODS)) + f", {both} by both"
     if len(verified) == len(kpis):
         return f"all verified: {by}"
     return f"{len(verified)} verified: {by}; {len(kpis) - len(verified)} pending human review"
