@@ -11,8 +11,9 @@ logic. It does five things:
 - measures every conflicting calculation side by side in a conflicts register;
 - writes the procedure down so a data steward can repeat it on the next report domain.
 
-The source material is my earlier project, [Last-Mile Delivery Performance Pipeline](sources/README.md)
-(public Olist e-commerce data, Python ETL, SQL Server views, Power BI). Four
+The source material is my earlier project, [Last-Mile Delivery Performance Pipeline](https://github.com/zhu-bolin/delivery-performance-pipeline)
+(public Olist e-commerce data, Python ETL, SQL Server views, Power BI). The files used are
+copied unmodified into [sources/](sources/README.md). Four
 **SIMULATED** team reports (Ops, Finance, Sales, Customer Service) were added to imitate
 cross-team disagreement. They are labelled as simulated everywhere. See
 [Limitations](#limitations).
