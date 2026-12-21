@@ -53,13 +53,19 @@ def test_committed_independent_check_all_match():
     assert rows and all(r["match"] == "True" for r in rows), [r["check_id"] for r in rows if r["match"] != "True"]
 
 
-def test_every_variant_of_a_verified_kpi_is_independently_checked():
-    verified = {d["id"] for _, d in kpi_docs() if d["verification_status"] == "verified"}
-    assert verified and verified <= set(ic.IN_SCOPE)
+def test_independent_method_means_every_variant_was_checked():
+    """A KPI may claim 'independent re-implementation' only if every one of its variants is in the check."""
+    claimed = {d["id"] for _, d in kpi_docs() if "independent re-implementation" in d["verification_method"]}
+    assert claimed and claimed <= set(ic.IN_SCOPE)
     with open(VARIANTS, encoding="utf-8") as fh:
-        want = {(r["kpi_id"], r["variant_id"]) for r in csv.DictReader(fh) if r["kpi_id"] in verified}
+        want = {(r["kpi_id"], r["variant_id"]) for r in csv.DictReader(fh) if r["kpi_id"] in claimed}
     have = {(r["kpi_id"], r["variant_id"]) for r in _rows()}
-    assert not want - have, f"verified KPI variants with no independent check: {sorted(want - have)}"
+    assert not want - have, f"variants with no independent check: {sorted(want - have)}"
+
+
+def test_every_in_scope_kpi_claims_the_independent_method():
+    claimed = {d["id"] for _, d in kpi_docs() if "independent re-implementation" in d["verification_method"]}
+    assert set(ic.IN_SCOPE) <= claimed
 
 
 # ---- data-dependent ---------------------------------------------------------------------

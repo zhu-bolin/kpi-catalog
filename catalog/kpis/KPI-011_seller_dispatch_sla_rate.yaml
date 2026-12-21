@@ -26,6 +26,8 @@ sensitivity: internal
 endorsement_status: draft - not stakeholder reviewed
 extraction_method: agent-extracted
 verification_status: verified
+verification_method:
+- independent re-implementation
 conflict_check:
   status: single source
 notes: Only in a SIMULATED report, so the agent wrote the query, its DuckDB translation and the

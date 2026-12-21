@@ -28,7 +28,9 @@ owner: Data Engineering (placeholder role)
 sensitivity: internal
 endorsement_status: draft - not stakeholder reviewed
 extraction_method: agent-extracted
-verification_status: agent-verified
+verification_status: verified
+verification_method:
+- legacy rerun
 conflict_check:
   status: single source
 notes: All 7 rules that fire match the legacy dq_issues counts (detail_dq_summary.csv vs legacy_crosscheck.csv).

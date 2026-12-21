@@ -25,6 +25,8 @@ sensitivity: internal
 endorsement_status: draft - not stakeholder reviewed
 extraction_method: agent-extracted
 verification_status: verified
+verification_method:
+- independent re-implementation
 conflict_check:
   status: single source
 notes: Only defined as a DAX measure. Power BI was not run for this project. The value was recomputed

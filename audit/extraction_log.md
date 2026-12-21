@@ -19,14 +19,18 @@ no figures. Values live in `reconcile/results/` and are referenced by variant id
 | **XCHK** | Cross-checked against a second report that computes the same KPI | Whether the reports agree (and if not, the conflict is registered) | Which report is right. That is the owner's call |
 | **READ** | Read by hand: compared the cited lines with the catalog formula | The catalog says what the code says | Runtime behaviour (engine quirks, NULL handling, filter context) |
 
-**Verification status values**
+**Verification status and method**
 
-- `agent-verified`: every *calculating* source is RERUN-matched, or is a one-line aggregate
+Every KPI has `verification_status: verified`. `verification_method` records how:
+
+- `legacy rerun`: every *calculating* source is RERUN-matched, or is a one-line aggregate
   of an already RERUN-matched fact column (READ).
-- `verified`: every variant of the KPI in `variants.csv` matched INDP. This is how the 15
-  KPIs that were `pending human review` were cleared: their T-SQL and DAX could not be
-  re-run against legacy output, so a second implementation was used instead.
-- Neither status means endorsed. Both are agent checks.
+- `independent re-implementation`: every variant of the KPI in `variants.csv` matched INDP.
+  This is how the 15 KPIs whose T-SQL and DAX could not be re-run against legacy output
+  were verified (they were `pending human review` until 2026-12-21).
+- Both, where both apply (KPI-006).
+
+Both checks are automated. Neither means endorsed.
 
 ## Corrections made during extraction
 
@@ -73,127 +77,127 @@ breakdown matched on the first run.
 - **Extracted:** `COUNT(*)` over the fact table, `views.sql:53`. DAX `COUNTROWS`, `powerbi/README.md:31`. `findings.json` shipments, `report.py:73`. Population rule `transform.py:59` + `quality.py:23-32`.
 - **Verified:** RERUN (fact order_id set and `vw_late_breakdown` shipments match exactly). XCHK across the three calculating sources: consistent. READ for DAX.
 - **Corrections:** none.
-- **Verification status:** `agent-verified`
+- **Verification status:** `verified` (legacy rerun)
 
 ### KPI-002 On-time delivery rate
 - **Extracted:** `views.sql:11`, `:27`. DAX `powerbi/README.md:35`. `report.py:33,74`. Late flag `transform.py:84-85`. SIMULATED Ops `ops_weekly_delivery_report.sql:19-20`.
 - **Verified:** RERUN for views and report.py (`vw_monthly_performance`, `findings.json on_time_rate`). XCHK legacy vs Ops gave conflict C-01; views vs report.py gave C-02. Diagnostic `diag_timestamp_on_legacy_population` separates date basis from population. INDP: views, DAX `On-Time %` (computed separately from the view), `report.py` and the diagnostic over the legacy ETL's own fact table; Ops T-SQL in pandas, including the `DATEADD(week, DATEDIFF(week, 0, x), 0)` buckets in `detail_ops_weekly_on_time.csv`.
 - **Corrections:** #1, #5, #9.
-- **Verification status:** `verified`
+- **Verification status:** `verified` (independent re-implementation)
 
 ### KPI-003 Late delivery rate
 - **Extracted:** `views.sql:42`. SIMULATED CS `customer_service_review_report.sql:40-45` (with `@as_of` at `:12`).
 - **Verified:** RERUN for views (`vw_seller_performance late_rate`, all sellers). XCHK gave C-03. INDP: views over the legacy fact; CS section 3 in pandas.
 - **`@as_of` choice (`:11-12`):** justified. Olist is a closed snapshot, so the last purchase timestamp is the latest moment the data describes; a wall-clock "today" would count every undelivered order as overdue.
 - **Corrections:** none.
-- **Verification status:** `verified`
+- **Verification status:** `verified` (independent re-implementation)
 
 ### KPI-004 Late shipment count
 - **Extracted:** DAX `powerbi/README.md:33`. `views.sql:52-53`. SIMULATED Ops `:17-18`, `:30-35`. SIMULATED CS `:35-38`.
 - **Verified:** RERUN for the views late group count. XCHK gave C-04 and C-05. Diagnostic `diag_cs_delivered_late_part`. INDP: DAX `Late Shipments` and the `vw_late_breakdown` Late row over the legacy fact; Ops sections 1 and 2 (two queries, same count); CS late count and its delivered-late part.
 - **Corrections:** #3.
-- **Verification status:** `verified`
+- **Verification status:** `verified` (independent re-implementation)
 
 ### KPI-005 Average delivery days
 - **Extracted:** `transform.py:79`. `views.sql:13`, `:29`. DAX `:39`. SIMULATED Ops `:21`.
 - **Verified:** RERUN for views (`avg_transit_days` per month and route). XCHK gave C-06, with diagnostic `diag_datediff_on_legacy_population`. INDP: views/DAX average over the legacy fact; Ops `DATEDIFF(day)` average and the diagnostic, with `DATEDIFF(day)` implemented in pandas as calendar midnights crossed.
 - **Corrections:** none.
-- **Verification status:** `verified`
+- **Verification status:** `verified` (independent re-implementation)
 
 ### KPI-006 Average promised delivery days
 - **Extracted:** `transform.py:78`. `views.sql:12`, `:56`. DAX `:37`. `report.py:79`.
 - **Verified:** RERUN for views and report.py (`findings.json avg_promised_days` matches the mean-of-two-means reproduction). XCHK gave C-07, a conflict inside the real legacy code. READ for DAX. INDP: both C-07 values re-derived from the raw data through the legacy ETL (shipment-weighted mean, and the unweighted mean of the two `vw_late_breakdown` rows).
 - **Corrections:** #2.
-- **Verification status:** `agent-verified`
+- **Verification status:** `verified` (legacy rerun + independent re-implementation)
 
 ### KPI-007 Promise buffer days
 - **Extracted:** DAX `powerbi/README.md:41` only.
 - **Verified:** INDP: `[Avg Promised Days] - [Avg Transit Days]` recomputed in pandas over the legacy ETL's own fact table, matching `KPI-007/legacy_dax`. Power BI itself was not run.
 - **Corrections:** none.
-- **Verification status:** `verified`
+- **Verification status:** `verified` (independent re-implementation)
 
 ### KPI-008 Delay days (late shipments)
 - **Extracted:** `transform.py:84-85`. Buckets `views.sql:64-68`. SIMULATED Ops `:30-35`.
 - **Verified:** RERUN for the `days_late` buckets (`vw_review_by_lateness shipments`). XCHK gave C-08. INDP: both variants.
 - **Construction (`legacy_definition`):** fair. It averages the legacy column `days_late` (`transform.py:84`) over the legacy late population `days_late > 0` (`:85`), so the measure and the filter are both the legacy's own; only the averaging is added, which is what Ops `:32` does.
 - **Corrections:** none.
-- **Verification status:** `verified`
+- **Verification status:** `verified` (independent re-implementation)
 
 ### KPI-009 Average seller handling days (carrier handoff time)
 - **Extracted:** `transform.py:80`. Null rules `quality.py:35-40`. `views.sql:43`, `:54`. DAX `:43`. SIMULATED Ops `:22`.
 - **Verified:** RERUN (`avg_handling_days` per seller and per outcome; `findings.json` late/on-time handling). XCHK gave C-09, with diagnostic `diag_purchase_start_on_legacy_population`. INDP: views/DAX average and Ops `DATEDIFF(day)` average. The diagnostic was reproduced after its definition was clarified (see notes, C-09).
 - **Corrections:** #4, #10.
-- **Verification status:** `verified`
+- **Verification status:** `verified` (independent re-implementation)
 
 ### KPI-010 Average last-mile days
 - **Extracted:** `transform.py:81`. `views.sql:44`, `:55`. DAX `:45`.
 - **Verified:** RERUN (`avg_last_mile_days` per seller and per outcome; `findings.json`). XCHK views vs DAX: same column, consistent. READ for DAX.
 - **Corrections:** none.
-- **Verification status:** `agent-verified`
+- **Verification status:** `verified` (legacy rerun)
 
 ### KPI-011 Seller dispatch SLA rate
 - **Extracted:** SIMULATED Ops `ops_weekly_delivery_report.sql:42-46` only.
 - **Verified:** INDP: section 3 in pandas over order x item rows. Grain choice (order-level handoff date judged per item) is recorded in the KPI notes.
 - **Corrections:** none.
-- **Verification status:** `verified`
+- **Verification status:** `verified` (independent re-implementation)
 
 ### KPI-012 Freight cost per kg
 - **Extracted:** `views.sql:31`. DAX `:47`.
 - **Verified:** RERUN (`freight_per_kg`, all routes). XCHK views vs DAX: same formula, consistent. READ for DAX.
 - **Corrections:** none.
-- **Verification status:** `agent-verified`
+- **Verification status:** `verified` (legacy rerun)
 
 ### KPI-013 Freight ratio
 - **Extracted:** SIMULATED Finance `:18`. SIMULATED Sales `:26`.
 - **Verified:** XCHK gave C-10, with diagnostic `diag_sales_formula_on_finance_population`. INDP: both reports and the diagnostic in pandas. No RERUN is possible (no legacy output).
 - **Corrections:** none.
-- **Verification status:** `verified`
+- **Verification status:** `verified` (independent re-implementation)
 
 ### KPI-014 Freight total
 - **Extracted:** `views.sql:14`.
 - **Verified:** RERUN (`vw_monthly_performance freight_total`, all months).
 - **Corrections:** none.
-- **Verification status:** `agent-verified`
+- **Verification status:** `verified` (legacy rerun)
 
 ### KPI-015 Gross merchandise value (GMV)
 - **Extracted:** SIMULATED Finance `:16`. SIMULATED Sales `:24`. Checked that the real legacy source has `price_total` in the fact table but never aggregates it, so no real GMV KPI exists.
 - **Verified:** XCHK gave C-11, with diagnostic `diag_price_only_on_finance_population`. INDP: both reports, the diagnostic, and every month of `detail_revenue_by_month.csv`.
 - **Corrections:** none.
-- **Verification status:** `verified`
+- **Verification status:** `verified` (independent re-implementation)
 
 ### KPI-016 Average order value (AOV)
 - **Extracted:** SIMULATED Finance `:17`. SIMULATED Sales `:25`.
 - **Verified:** XCHK gave C-12, with diagnostic `diag_order_grain_on_finance_population`. INDP: both reports, the diagnostic, and the monthly AOV columns of `detail_revenue_by_month.csv`.
 - **Corrections:** none.
-- **Verification status:** `verified`
+- **Verification status:** `verified` (independent re-implementation)
 
 ### KPI-017 Order volume
 - **Extracted:** SIMULATED Sales `:15`. SIMULATED Finance `:15`. SIMULATED Ops `:51-53`.
 - **Verified:** XCHK gave C-13 and C-14, with diagnostic `diag_max_monthly_shift_purchase_vs_approval` and `detail_order_volume_by_month.csv`. INDP: all three counts and every month of the breakdown. The diagnostic was reproduced after its definition was clarified (see notes, C-13 / C-14).
 - **Corrections:** #10.
-- **Verification status:** `verified`
+- **Verification status:** `verified` (independent re-implementation)
 
 ### KPI-018 Cancellation rate
 - **Extracted:** SIMULATED Finance `:30`. SIMULATED CS `:50`.
 - **Verified:** XCHK gave C-15. INDP: both reports.
 - **Corrections:** none.
-- **Verification status:** `verified`. Whether 'unavailable' counts as a cancellation is still a business decision for the owner (C-15).
+- **Verification status:** `verified` (independent re-implementation). Whether 'unavailable' counts as a cancellation is still a business decision for the owner (C-15).
 
 ### KPI-019 Average review score
 - **Extracted:** `transform.py:87-88`. DAX `:49`. SIMULATED CS `:17-18`.
 - **Verified:** RERUN for the per-order review mean (`vw_review_by_lateness avg_review_score`, all buckets). XCHK gave C-16, with diagnostic `diag_review_rows_delivered_only`. INDP: DAX `Avg Review` over the legacy fact, CS section 1, and the diagnostic.
 - **Corrections:** none.
-- **Verification status:** `verified`
+- **Verification status:** `verified` (independent re-implementation)
 
 ### KPI-020 Review score by delivery lateness
 - **Extracted:** `views.sql:61-81`. `report.py:87-88`. SIMULATED CS `:22-25`.
 - **Verified:** RERUN (all five buckets; `findings.json review_early / review_8plus_late`). XCHK gave C-17. INDP: legacy Late and On-time figures computed two ways (directly over the rows, and by pooling the view's buckets), CS section 2, and every bucket of `detail_review_by_lateness_buckets.csv`.
 - **Construction (pooled buckets):** fair. Buckets 3-5 (`views.sql:66-68`) are exactly `days_late > 0` and buckets 1-2 exactly `days_late <= 0`, so pooling them by shipment weight equals the per-order mean over those rows; both computations agree in `independent_check.csv`.
 - **Corrections:** #6.
-- **Verification status:** `verified`
+- **Verification status:** `verified` (independent re-implementation)
 
 ### KPI-021 Data-quality issues by rule
 - **Extracted:** `views.sql:84-87`. Rules `quality.py:21-46`.
 - **Verified:** RERUN (`vw_dq_summary`, every rule that fires). INDP: `detail_dq_summary.csv` reproduced by the legacy `quality.py` itself.
 - **Corrections:** #8.
-- **Verification status:** `agent-verified`
+- **Verification status:** `verified` (legacy rerun)

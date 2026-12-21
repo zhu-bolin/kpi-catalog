@@ -6,7 +6,11 @@
   "additionalProperties": false,
   "required": ["id", "name", "definition", "formula", "grain", "dimensions", "filters", "unit",
                "sources", "owner", "sensitivity", "endorsement_status", "extraction_method",
-               "verification_status", "conflict_check", "notes"],
+               "verification_status", "verification_method", "conflict_check", "notes"],
+  "allOf": [
+    {"if": {"properties": {"verification_status": {"const": "verified"}}},
+     "then": {"properties": {"verification_method": {"minItems": 1}}}}
+  ],
   "properties": {
     "id": {"type": "string", "pattern": "^KPI-[0-9]{3}$"},
     "name": {"type": "string", "minLength": 3},
@@ -47,7 +51,13 @@
     "sensitivity": {"enum": ["public", "internal", "confidential"]},
     "endorsement_status": {"const": "draft - not stakeholder reviewed"},
     "extraction_method": {"const": "agent-extracted"},
-    "verification_status": {"enum": ["agent-verified", "verified", "pending human review"]},
+    "verification_status": {"enum": ["verified", "pending human review"]},
+    "verification_method": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"enum": ["legacy rerun", "independent re-implementation"]},
+      "description": "legacy rerun = every calculating source re-run and matched against the legacy pipeline's own output (reconcile/results/legacy_crosscheck.csv); independent re-implementation = every variant matched a pandas re-implementation that never reads the DuckDB code (reconcile/results/independent_check.csv). Empty while pending."
+    },
     "conflict_check": {
       "type": "object",
       "additionalProperties": false,

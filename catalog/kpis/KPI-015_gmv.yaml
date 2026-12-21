@@ -32,6 +32,8 @@ sensitivity: confidential
 endorsement_status: draft - not stakeholder reviewed
 extraction_method: agent-extracted
 verification_status: verified
+verification_method:
+- independent re-implementation
 conflict_check:
   status: conflict registered
   conflict_ids:

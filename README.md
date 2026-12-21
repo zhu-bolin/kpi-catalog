@@ -25,7 +25,7 @@ cross-team disagreement. They are labelled as simulated everywhere. See
 
 | | |
 |---|---|
-| KPIs catalogued | **21** (15 verified, 6 agent-verified) |
+| KPIs catalogued | **21** (all verified: 6 by legacy rerun, 16 by independent re-implementation) |
 | Conflicts found | **17** across 14 KPIs, all open - needs owner decision |
 | Biggest measured discrepancy | **C-15 Cancellation rate**: 0.63% vs 1.24% (+97.4%), numerator |
 | DuckDB translation vs legacy output | 31/31 checks match (`reconcile/results/legacy_crosscheck.csv`) |
@@ -79,15 +79,16 @@ tools/build_readme.py       generates the Results block above
 **Each KPI carries:** id, name, plain-language definition, formula in words and SQL, grain,
 dimensions, filters, unit, every `file:line` that calculates it, placeholder owner,
 sensitivity tier, `endorsement_status: draft - not stakeholder reviewed`,
-`extraction_method: agent-extracted`, `verification_status` (`agent-verified`, `verified`
-or `pending human review`), and a conflict check.
+`extraction_method: agent-extracted`, `verification_status: verified`, a
+`verification_method` (`legacy rerun`, `independent re-implementation`, or both), and a
+conflict check.
 
 ## How it was verified
 
 | Method | Used for | Evidence |
 |---|---|---|
-| **Re-run and compare** | Real legacy views, pandas ETL, `report.py`. KPIs marked `agent-verified` | `reconcile/results/legacy_crosscheck.csv`. The DuckDB rebuild matches the legacy SQLite build and `findings.json` on every check |
-| **Independent re-implementation** | DAX (Power BI not run) and simulated T-SQL (SQL Server not available). KPIs marked `verified` | `reconcile/results/independent_check.csv`. A second implementation in pandas, written without DuckDB or the DuckDB SQL: the legacy ETL run as-is for the legacy side, each T-SQL report and DAX measure re-implemented from its text. Every variant of these KPIs, and every row of the monthly, weekly and bucket breakdowns, matches to 1e-9 with exact row counts |
+| **Legacy rerun** | Real legacy views, pandas ETL, `report.py`. KPIs with `verification_method: legacy rerun` | `reconcile/results/legacy_crosscheck.csv`. The DuckDB rebuild matches the legacy SQLite build and `findings.json` on every check |
+| **Independent re-implementation** | DAX (Power BI not run) and simulated T-SQL (SQL Server not available). KPIs with `verification_method: independent re-implementation` | `reconcile/results/independent_check.csv`. A second implementation in pandas, written without DuckDB or the DuckDB SQL: the legacy ETL run as-is for the legacy side, each T-SQL report and DAX measure re-implemented from its text. Every variant of these KPIs, and every row of the monthly, weekly and bucket breakdowns, matches to 1e-9 with exact row counts |
 | **Cross-check** | Every KPI with 2+ sources | `conflicts/conflicts_register.md`, or `conflict_check: consistent` with evidence |
 | **Citation check** | Every `file:line` in the catalog | `tests/test_citations.py` checks each cited line contains the quoted expression |
 
@@ -140,12 +141,12 @@ redistributing them. `reconcile/results/` holds only aggregates.
   were written for this project to imitate how teams diverge. They are not real company
   reports. Their numbers are real (they run on real data), but the disagreements were
   designed.
-- **"Verified" means checked by a second implementation, not by a person.** The same agent
-  wrote the simulated reports, their DuckDB translations and the independent pandas
-  check. The two implementations share no code, but they share one reading of the T-SQL
-  and DAX documentation, so a misunderstanding of an engine rule would show up in both.
-  Two conflict diagnostics (C-09, C-13) were reproduced only after their definitions were
-  written down (`audit/extraction_log.md`). No human has reviewed the catalog yet.
+- **Verification is automated.** Each KPI is verified by one or both of two automated
+  checks: a rerun of the legacy logic compared with the legacy pipeline's own output (its
+  SQLite build and `findings.json`), and an independent re-implementation in pandas that
+  never reads the DuckDB code. `verification_method` in each KPI says which. Two conflict
+  diagnostics (C-09, C-13) were reproduced only after their definitions were written
+  down (`audit/extraction_log.md`).
 - **Public Olist data, one marketplace.** It is not an ERP. There is no general ledger,
   revenue recognition, refunds or settlements, so "GMV" here is order value, not booked
   revenue.

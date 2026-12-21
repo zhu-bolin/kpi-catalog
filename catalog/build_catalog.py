@@ -24,14 +24,19 @@ MD_OUT = ROOT / "catalog" / "catalog.md"
 
 CSV_FIELDS = ["id", "name", "definition", "formula_words", "formula_sql", "grain", "dimensions",
               "filters", "unit", "sources", "owner", "sensitivity", "endorsement_status",
-              "extraction_method", "verification_status", "conflict_status", "conflict_ids", "notes"]
-VERIFICATION_ORDER = ["verified", "agent-verified", "pending human review"]
+              "extraction_method", "verification_status", "verification_method", "conflict_status",
+              "conflict_ids", "notes"]
+METHODS = ["legacy rerun", "independent re-implementation"]
 
 
 def verification_summary(kpis: list[dict]) -> str:
-    """e.g. '15 verified, 6 agent-verified' (statuses with zero KPIs are left out)."""
-    counts = {s: sum(k["verification_status"] == s for k in kpis) for s in VERIFICATION_ORDER}
-    return ", ".join(f"{n} {s}" for s, n in counts.items() if n)
+    """e.g. 'all verified: 6 by legacy rerun, 16 by independent re-implementation'.
+    A KPI verified by both methods counts under both."""
+    verified = [k for k in kpis if k["verification_status"] == "verified"]
+    by = ", ".join(f"{sum(m in k['verification_method'] for k in verified)} by {m}" for m in METHODS)
+    if len(verified) == len(kpis):
+        return f"all verified: {by}"
+    return f"{len(verified)} verified: {by}; {len(kpis) - len(verified)} pending human review"
 
 
 def load_kpis() -> list[dict]:
@@ -67,6 +72,7 @@ def render_csv(kpis: list[dict]) -> str:
             "owner": k["owner"], "sensitivity": k["sensitivity"],
             "endorsement_status": k["endorsement_status"], "extraction_method": k["extraction_method"],
             "verification_status": k["verification_status"],
+            "verification_method": "; ".join(k["verification_method"]),
             "conflict_status": k["conflict_check"]["status"],
             "conflict_ids": "; ".join(k["conflict_check"].get("conflict_ids", [])),
             "notes": k["notes"],
@@ -76,6 +82,12 @@ def render_csv(kpis: list[dict]) -> str:
 
 def _md(text: str) -> str:
     return text.replace("|", "\\|").replace("\n", " ")
+
+
+def _verification(k: dict) -> str:
+    """'verified (legacy rerun + independent re-implementation)', or the bare status if no method."""
+    methods = " + ".join(k["verification_method"])
+    return f"{k['verification_status']} ({methods})" if methods else k["verification_status"]
 
 
 def render_md(kpis: list[dict]) -> str:
@@ -95,7 +107,7 @@ def render_md(kpis: list[dict]) -> str:
         conf = ", ".join(k["conflict_check"].get("conflict_ids", [])) or k["conflict_check"]["status"]
         out.append(f"| [{k['id']}](#{k['id'].lower()}) | {_md(k['name'])} | {_md(k['unit'])} | {_md(k['grain'])} | "
                    f"{_md(k['owner'].replace(' (placeholder role)', '*'))} | {k['sensitivity']} | "
-                   f"{k['verification_status']} | {conf} |")
+                   f"{_verification(k)} | {conf} |")
     out += ["", "\\* placeholder role, not a named owner.", ""]
     for k in kpis:
         out += [f"## {k['id']}", "", f"### {k['name']}", "", k["definition"], "",
@@ -106,7 +118,7 @@ def render_md(kpis: list[dict]) -> str:
                 "- **Filters / exclusions:**"]
         out += [f"  - {f}" for f in k["filters"]]
         out += [f"- **Owner:** {k['owner']} | **Sensitivity:** {k['sensitivity']}",
-                f"- **Status:** {k['endorsement_status']} | {k['extraction_method']} | {k['verification_status']}",
+                f"- **Status:** {k['endorsement_status']} | {k['extraction_method']} | {_verification(k)}",
                 f"- **Conflict check:** {k['conflict_check']['status']}"
                 + (f" ({', '.join(k['conflict_check']['conflict_ids'])})" if k['conflict_check'].get('conflict_ids') else "")
                 + (f". {k['conflict_check']['evidence']}" if k['conflict_check'].get('evidence') else ""),

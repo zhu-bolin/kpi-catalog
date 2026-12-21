@@ -76,10 +76,12 @@ method available:
 1. `pytest tests/test_citations.py`: every citation exists and contains its expression.
 2. Re-run (step 6's engine) and compare against saved legacy output. Here that is
    `reconcile/crosscheck_legacy.py`, which compares column by column with a tolerance.
-3. Set `verification_status`: `agent-verified` if every calculating source was
-   re-run-matched (or is a trivial aggregate of a re-run-matched column); `verified` if
-   every variant matched an independent re-implementation (here
-   `reconcile/independent_check.py`). Otherwise use `pending human review`.
+3. Set `verification_status: verified` and list each method that applies in
+   `verification_method`: `legacy rerun` if every calculating source was re-run-matched
+   (or is a trivial aggregate of a re-run-matched column); `independent re-implementation`
+   if every variant matched an independent re-implementation (here
+   `reconcile/independent_check.py`). If neither applies, use `pending human review` with
+   an empty `verification_method`.
 4. Log every check and every correction in `audit/extraction_log.md`.
 
 **Prompt used**
