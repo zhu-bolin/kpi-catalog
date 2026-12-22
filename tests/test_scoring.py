@@ -523,7 +523,9 @@ def fake_run(tmp_path, monkeypatch):
     monkeypatch.setattr(run_eval, "git_commit", lambda: "abc123")
     plan = {}
 
-    def ask(question, model, budget, timeout_s=600):
+    def ask(question, model, budget, timeout_s=600, server_root=run_eval.ROOT):
+        plan.setdefault("_server_roots", set()).add(server_root)
+        plan["_server_code"] = (server_root / "mcp_server" / "catalog_service.py").read_text(encoding="utf-8")
         qid = next(q["id"] for q in DOC["questions"] if q["question"] == question)
         n = plan.setdefault("_calls", {}).setdefault(qid, 0) + 1
         plan["_calls"][qid] = n
@@ -628,3 +630,55 @@ def test_report_uses_refusal_questions_and_lists_false_refusals_apart():
     assert "94.4" not in table                                         # the all-questions figure is not shown
     assert report.changes("dev-baseline", "dev-baseline") == ([], [])
     assert "Q39 run 1" in report.failures("dev-baseline")
+
+
+# ---- test runs: baseline server from 7b61fb8, final server as committed (no model) ---------------
+
+def test_test_baseline_answers_with_the_baseline_server_and_records_both_commits(fake_run):
+    s = run_eval.run("test-baseline", ["Q01"], "claude-sonnet-5-5", 1.0)
+    full = run_eval.resolve_commit(run_eval.BASELINE_SERVER_COMMIT)
+    assert full.startswith("7b61fb8") and s["server_commit"] == full and s["commit"] == "abc123"
+    (root,) = fake_run["_server_roots"]
+    assert root != run_eval.ROOT and not root.exists()               # a temporary export, removed afterwards
+    assert "field_origins" not in fake_run["_server_code"]            # the old server code, not today's
+
+
+def test_test_final_answers_with_the_current_server(fake_run):
+    s = run_eval.run("test-final", ["Q01"], "claude-sonnet-5-5", 1.0)
+    assert s["server_commit"] == s["commit"] == "abc123" and s["server_source"] == "the repo at commit"
+    assert fake_run["_server_roots"] == {run_eval.ROOT}
+
+
+def test_test_runs_cannot_be_pointed_at_another_server(fake_run, monkeypatch):
+    with pytest.raises(SystemExit, match="test-baseline uses the server from"):
+        run_eval.run("test-baseline", ["Q01"], "claude-sonnet-5-5", 1.0, server_commit="HEAD")
+    monkeypatch.setattr(run_eval, "git_commit", lambda: run_eval.resolve_commit("HEAD"))
+    with pytest.raises(SystemExit, match="test-final uses the server as committed now"):
+        run_eval.run("test-final", ["Q01"], "claude-sonnet-5-5", 1.0, server_commit=run_eval.BASELINE_SERVER_COMMIT)
+
+
+def test_test_baseline_refuses_if_the_files_the_server_reads_changed(fake_run, monkeypatch):
+    monkeypatch.setattr(run_eval, "server_data_changes", lambda rev: ["catalog/kpis/KPI-001_x.yaml"])
+    with pytest.raises(SystemExit, match="differ"):
+        run_eval.run("test-baseline", ["Q01"], "claude-sonnet-5-5", 1.0)
+
+
+def test_server_data_is_unchanged_since_the_baseline_server():
+    assert run_eval.server_data_changes(run_eval.resolve_commit(run_eval.BASELINE_SERVER_COMMIT)) == []
+
+
+def test_exported_baseline_server_runs_and_is_the_old_code(tmp_path):
+    import subprocess
+    import sys
+    root = run_eval.export_server(run_eval.resolve_commit(run_eval.BASELINE_SERVER_COMMIT), tmp_path)
+    cfg = run_eval.mcp_config(root)["mcpServers"]["kpi-catalog"]
+    assert cfg["env"]["PYTHONPATH"] == str(root) and cfg["args"][-2:] == ["--max-tier", "internal"]
+    code = ("import json; from mcp_server.catalog_service import CatalogService as C, RESTRICTED_NOTE as N; "
+            "r = C().trace_source('KPI-003'); print(json.dumps([N, 'field_origins' in r, C().root.as_posix()]))")
+    out = subprocess.run([sys.executable, "-c", code], cwd=tmp_path, env={**__import__("os").environ,
+                         "PYTHONPATH": str(root)}, capture_output=True, text=True, check=True).stdout
+    note, has_origins, served_root = json.loads(out)
+    assert note == "Some KPIs are restricted at the current access level and are never shown in search results."
+    assert has_origins is False and served_root == root.resolve().as_posix()
+    assert subprocess.run([sys.executable, "-m", "mcp_server", "--help"], cwd=tmp_path, capture_output=True,
+                          env={**__import__("os").environ, "PYTHONPATH": str(root)}).returncode == 0

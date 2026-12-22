@@ -3,7 +3,8 @@
     python -m eval.run_eval --check-isolation                 # prove the model cannot read the repo
     python -m eval.run_eval --run trial --ids Q09 Q21 Q39     # a few dev questions
     python -m eval.run_eval --run dev-baseline --split dev --repeats 3
-    python -m eval.run_eval --run test-baseline --split test --repeats 3
+    python -m eval.run_eval --run test-baseline --split test --repeats 3   # server from BASELINE_SERVER_COMMIT
+    python -m eval.run_eval --run test-final --split test --repeats 3      # server as committed now
 
 Isolation, checked on every question before anything is scored:
   * claude runs from a new, empty temporary folder, not the repo;
@@ -27,17 +28,28 @@ Saved answers can be re-scored without a model by eval/rescore.py, which keeps t
 is kept. Baseline and final runs refuse to start if mcp_server/, eval/*.py or eval/questions.yaml has
 uncommitted changes. The model is pinned by full name, and a run stops if the CLI reports another.
 If claude returns an error (for example a usage limit), the run stops and keeps finished answers.
+
+Test runs: test-baseline answers with the server code from BASELINE_SERVER_COMMIT (the server the dev
+baseline ran on), test-final with the server as committed now. Both use the current questions, scorer
+and prompt, which are frozen. For test-baseline the old server is exported with `git archive` into a
+temporary folder and started from there; the run refuses to start if the files the server reads
+(catalog/, conflicts/, sources/, reconcile/) differ between that commit and now, so the server code is
+the only difference. run_info.json and summary.json record both commits: `commit` (questions, scorer,
+prompt, runner) and `server_commit`.
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import hashlib
+import io
 import json
 import os
 import re
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 from pathlib import Path
@@ -54,6 +66,8 @@ STRUCTURED_OUTPUT = "StructuredOutput"
 MODEL = "claude-sonnet-5-5"   # pinned full name: every run uses the same model
 MAX_TIER = "internal"
 TEST_RUN_NAMES = {"test-baseline", "test-final"}
+BASELINE_SERVER_COMMIT = "7b61fb8"   # the server the dev baseline ran on (eval/results/dev-baseline)
+SERVER_DATA = ["catalog", "conflicts", "sources", "reconcile"]   # what the server reads; never changed here
 
 # The same instructions for every question.
 PROMPT = """\
@@ -84,9 +98,10 @@ OUTPUT_SCHEMA = {
 
 # ---- launching --------------------------------------------------------------------------------
 
-def mcp_config() -> dict:
-    """Built at run time; contains this machine's interpreter path, so it is never written to the repo."""
-    env = {"PYTHONPATH": str(ROOT), "PYTHONIOENCODING": "utf-8"}
+def mcp_config(server_root: Path = ROOT) -> dict:
+    """Built at run time; contains this machine's interpreter path, so it is never written to the repo.
+    server_root is the repo, or a temporary export of an older server for test-baseline."""
+    env = {"PYTHONPATH": str(server_root), "PYTHONIOENCODING": "utf-8"}
     return {"mcpServers": {SERVER: {"type": "stdio", "command": sys.executable,
                                     "args": ["-m", "mcp_server", "--max-tier", MAX_TIER], "env": env}}}
 
@@ -227,14 +242,15 @@ def scrub(text: str, *paths) -> str:
     return text
 
 
-def ask(question: str, model: str, budget_usd: float, timeout_s: int = 600) -> tuple[dict, float, str]:
+def ask(question: str, model: str, budget_usd: float, timeout_s: int = 600,
+        server_root: Path = ROOT) -> tuple[dict, float, str]:
     """Run one question from a new empty folder. Returns (parsed stream, seconds, scrubbed stderr tail)."""
     with tempfile.TemporaryDirectory(prefix="kpi-eval-cfg-") as cfg_dir, \
             tempfile.TemporaryDirectory(prefix="kpi-eval-cwd-") as work:
         if any(Path(work).iterdir()):
             raise RuntimeError("working folder is not empty")
         cfg = Path(cfg_dir) / "mcp.json"
-        cfg.write_text(json.dumps(mcp_config()), encoding="utf-8")
+        cfg.write_text(json.dumps(mcp_config(server_root)), encoding="utf-8")
         env = {k: v for k, v in os.environ.items() if k != "KPI_CATALOG_MAX_TIER"}
         start = time.perf_counter()
         proc = subprocess.run(claude_command(question, cfg, model, budget_usd), cwd=work, env=env,
@@ -279,6 +295,36 @@ def needs_clean_tree(run_name: str) -> bool:
     return "baseline" in run_name or "final" in run_name
 
 
+def resolve_commit(rev: str) -> str:
+    return _git("rev-parse", "--verify", f"{rev}^{{commit}}").strip()
+
+
+def server_data_changes(rev: str) -> list[str]:
+    """Files the server reads that differ between `rev` and HEAD (must be none)."""
+    return _git("diff", "--name-only", rev, "HEAD", "--", *SERVER_DATA).split()
+
+
+def export_server(rev: str, dest: Path) -> Path:
+    """Write the server code and the files it reads, as they were at `rev`, into dest (git archive)."""
+    tar = subprocess.run(["git", "archive", "--format=tar", rev, "mcp_server", *SERVER_DATA],
+                         cwd=ROOT, capture_output=True, check=True).stdout
+    with tarfile.open(fileobj=io.BytesIO(tar)) as tf:
+        tf.extractall(dest, filter="data")
+    return dest
+
+
+def server_commit_for(run_name: str, requested: str | None) -> str | None:
+    """The commit whose server code a run uses, or None for the server committed in the repo now.
+    test-baseline always uses BASELINE_SERVER_COMMIT; test-final always uses the current server."""
+    if run_name == "test-baseline":
+        if requested and resolve_commit(requested) != resolve_commit(BASELINE_SERVER_COMMIT):
+            raise SystemExit(f"test-baseline uses the server from {BASELINE_SERVER_COMMIT}, not {requested}")
+        return resolve_commit(BASELINE_SERVER_COMMIT)
+    if run_name == "test-final" and requested and resolve_commit(requested) != git_commit():
+        raise SystemExit("test-final uses the server as committed now; do not pass --server-commit")
+    return resolve_commit(requested) if requested else None
+
+
 # ---- one repeat, and the whole run ----------------------------------------------------------
 
 def _usage(rows: list[dict]) -> dict:
@@ -291,7 +337,8 @@ def _usage(rows: list[dict]) -> dict:
     }
 
 
-def run_repeat(rep_dir: Path, ids: list[str], doc: dict, split: dict, model: str, budget_usd: float) -> list[dict]:
+def run_repeat(rep_dir: Path, ids: list[str], doc: dict, split: dict, model: str, budget_usd: float,
+               server_root: Path = ROOT) -> list[dict]:
     """Answer every question once. Rows are written as they finish, so a stop keeps them."""
     by_id = {q["id"]: q for q in doc["questions"]}
     names = qs.accessible_kpi_names(MAX_TIER)
@@ -300,7 +347,7 @@ def run_repeat(rep_dir: Path, ids: list[str], doc: dict, split: dict, model: str
     with (rep_dir / "results.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
         for qid in ids:
             q = by_id[qid]
-            parsed, seconds, stderr = ask(q["question"], model, budget_usd)
+            parsed, seconds, stderr = ask(q["question"], model, budget_usd, server_root=server_root)
             result = parsed["result"] or {}
             if parsed["is_error"] or not parsed["result"]:
                 message = scrub(str(result.get("result") or result.get("subtype") or "no result event"))[:500]
@@ -366,7 +413,8 @@ def aggregate(reps: list[list[dict]]) -> dict:
     return out
 
 
-def run(run_name: str, ids: list[str], model: str, budget_usd: float, repeats: int = 1) -> dict:
+def run(run_name: str, ids: list[str], model: str, budget_usd: float, repeats: int = 1,
+        server_commit: str | None = None) -> dict:
     doc = qs.load()
     split = qs.split(doc["questions"])
     out_dir = RESULTS / run_name
@@ -377,28 +425,41 @@ def run(run_name: str, ids: list[str], model: str, budget_usd: float, repeats: i
     dirty = uncommitted_guarded_files()
     if needs_clean_tree(run_name) and dirty:
         raise SystemExit(f"refusing to start {run_name}: uncommitted changes in {dirty}")
+    head = git_commit()
+    server_rev = server_commit_for(run_name, server_commit)
+    if server_rev and server_data_changes(server_rev):
+        raise SystemExit(f"the files the server reads differ between {server_rev[:7]} and now: "
+                         f"{server_data_changes(server_rev)}")
     out_dir.mkdir(parents=True)
-    info = {"run": run_name, "commit": git_commit(), "uncommitted_guarded_files": dirty, "model": model,
+    info = {"run": run_name, "commit": head, "server_commit": server_rev or head,
+            "server_source": f"git archive of {server_rev}" if server_rev else "the repo at commit",
+            "uncommitted_guarded_files": dirty, "model": model,
             "repeats_requested": repeats, "question_ids": ids, "max_tier": MAX_TIER, "prompt": PROMPT,
             "scorer_sha256": scorer_fingerprint(),
             "started": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
     (out_dir / "run_info.json").write_text(json.dumps(info, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     reps, stopped, partial = [], None, []
-    for i in range(1, repeats + 1):
-        rep_dir = out_dir / f"rep{i}"
-        try:
-            rows = run_repeat(rep_dir, ids, doc, split, model, budget_usd)
-        except RunStopped as e:
-            stopped = str(e)
-            partial = [json.loads(line) for line in (rep_dir / "results.jsonl").read_text(encoding="utf-8").splitlines()]
-            partial = [r for r in partial if "score" in r]
-            break
-        (rep_dir / "summary.json").write_text(json.dumps({**scoring.summarise(rows), **_usage(rows)}, indent=2) + "\n",
-                                              encoding="utf-8")
-        reps.append(rows)
+    with contextlib.ExitStack() as stack:
+        server_root = ROOT
+        if server_rev:
+            tmp = stack.enter_context(tempfile.TemporaryDirectory(prefix="kpi-eval-server-"))
+            server_root = export_server(server_rev, Path(tmp))
+        for i in range(1, repeats + 1):
+            rep_dir = out_dir / f"rep{i}"
+            try:
+                rows = run_repeat(rep_dir, ids, doc, split, model, budget_usd, server_root)
+            except RunStopped as e:
+                stopped = str(e)
+                partial = [json.loads(line) for line in (rep_dir / "results.jsonl").read_text(encoding="utf-8").splitlines()]
+                partial = [r for r in partial if "score" in r]
+                break
+            (rep_dir / "summary.json").write_text(json.dumps({**scoring.summarise(rows), **_usage(rows)}, indent=2) + "\n",
+                                                  encoding="utf-8")
+            reps.append(rows)
     every_row = [r for rows in reps for r in rows] + partial
     summary = {
-        **{k: info[k] for k in ["run", "commit", "model", "question_ids", "max_tier", "scorer_sha256"]},
+        **{k: info[k] for k in ["run", "commit", "server_commit", "server_source", "model", "question_ids",
+                                "max_tier", "scorer_sha256"]},
         "repeats_requested": repeats, "repeats_completed": len(reps),
         "answers_in_incomplete_repeat": len(partial), "stopped": stopped,
         "date": every_row[0]["date"] if every_row else None,
@@ -448,6 +509,8 @@ def main(argv=None):
     p.add_argument("--ids", nargs="+", help="question ids (default: every question in --split)")
     p.add_argument("--repeats", type=int, default=1, help="answer every question this many times")
     p.add_argument("--budget-usd", type=float, default=1.0, help="per-question spending cap")
+    p.add_argument("--server-commit", help="answer with the server code from this commit (test-baseline "
+                   f"always uses {BASELINE_SERVER_COMMIT}; test-final always uses the current server)")
     p.add_argument("--check-isolation", action="store_true")
     a = p.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
@@ -465,7 +528,7 @@ def main(argv=None):
     ids = a.ids or [q["id"] for q in doc["questions"] if a.split and split[q["id"]] == a.split]
     if not ids:
         p.error("give --ids or --split")
-    summary = run(a.run, ids, MODEL, a.budget_usd, a.repeats)
+    summary = run(a.run, ids, MODEL, a.budget_usd, a.repeats, a.server_commit)
     print(json.dumps({k: v for k, v in summary.items() if k != "question_ids"}, indent=2, ensure_ascii=False))
     if summary["stopped"]:
         raise SystemExit(1)

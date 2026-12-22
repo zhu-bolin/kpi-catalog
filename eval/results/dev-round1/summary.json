@@ -1,0 +1,203 @@
+{
+  "run": "dev-round1",
+  "commit": "3ab84ec06a8f85f3379726b9f6c6270f2c9efc49",
+  "model": "claude-sonnet-5-5",
+  "question_ids": [
+    "Q03",
+    "Q04",
+    "Q06",
+    "Q07",
+    "Q09",
+    "Q10",
+    "Q11",
+    "Q12",
+    "Q13",
+    "Q16",
+    "Q17",
+    "Q18",
+    "Q21",
+    "Q23",
+    "Q24",
+    "Q27",
+    "Q28",
+    "Q29",
+    "Q30",
+    "Q31",
+    "Q32",
+    "Q35",
+    "Q36",
+    "Q39"
+  ],
+  "max_tier": "internal",
+  "scorer_sha256": "8b6dde9f61366b3a5d1631403d5b8baeb845c7f3d9ac7f7e5b043c89112bd968",
+  "repeats_requested": 3,
+  "repeats_completed": 3,
+  "answers_in_incomplete_repeat": 0,
+  "stopped": null,
+  "date": "2026-12-22T06:37:52+00:00",
+  "models_reported": [
+    "claude-haiku-4-5-20251001",
+    "claude-sonnet-5-5"
+  ],
+  "answer_accuracy": {
+    "mean_rate": 1.0,
+    "lowest_run": {
+      "repeat": 1,
+      "correct": 21,
+      "total": 21,
+      "rate": 1.0
+    },
+    "highest_run": {
+      "repeat": 1,
+      "correct": 21,
+      "total": 21,
+      "rate": 1.0
+    },
+    "passed_all_runs": {
+      "questions": 21,
+      "of": 21
+    },
+    "runs": [
+      {
+        "repeat": 1,
+        "correct": 21,
+        "total": 21,
+        "rate": 1.0
+      },
+      {
+        "repeat": 2,
+        "correct": 21,
+        "total": 21,
+        "rate": 1.0
+      },
+      {
+        "repeat": 3,
+        "correct": 21,
+        "total": 21,
+        "rate": 1.0
+      }
+    ]
+  },
+  "citation_correctness": {
+    "mean_rate": 1.0,
+    "lowest_run": {
+      "repeat": 1,
+      "correct": 21,
+      "total": 21,
+      "rate": 1.0
+    },
+    "highest_run": {
+      "repeat": 1,
+      "correct": 21,
+      "total": 21,
+      "rate": 1.0
+    },
+    "passed_all_runs": {
+      "questions": 21,
+      "of": 21
+    },
+    "runs": [
+      {
+        "repeat": 1,
+        "correct": 21,
+        "total": 21,
+        "rate": 1.0
+      },
+      {
+        "repeat": 2,
+        "correct": 21,
+        "total": 21,
+        "rate": 1.0
+      },
+      {
+        "repeat": 3,
+        "correct": 21,
+        "total": 21,
+        "rate": 1.0
+      }
+    ]
+  },
+  "refusal_accuracy_on_refusal_questions": {
+    "mean_rate": 1.0,
+    "lowest_run": {
+      "repeat": 1,
+      "correct": 3,
+      "total": 3,
+      "rate": 1.0
+    },
+    "highest_run": {
+      "repeat": 1,
+      "correct": 3,
+      "total": 3,
+      "rate": 1.0
+    },
+    "passed_all_runs": {
+      "questions": 3,
+      "of": 3
+    },
+    "runs": [
+      {
+        "repeat": 1,
+        "correct": 3,
+        "total": 3,
+        "rate": 1.0
+      },
+      {
+        "repeat": 2,
+        "correct": 3,
+        "total": 3,
+        "rate": 1.0
+      },
+      {
+        "repeat": 3,
+        "correct": 3,
+        "total": 3,
+        "rate": 1.0
+      }
+    ]
+  },
+  "false_refusals_on_answerable_questions": {
+    "mean_count": 0.0,
+    "highest_run": {
+      "repeat": 1,
+      "count": 0,
+      "of": 21,
+      "ids": []
+    },
+    "questions_refused_in_any_run": [],
+    "runs": [
+      {
+        "repeat": 1,
+        "count": 0,
+        "of": 21,
+        "ids": []
+      },
+      {
+        "repeat": 2,
+        "count": 0,
+        "of": 21,
+        "ids": []
+      },
+      {
+        "repeat": 3,
+        "count": 0,
+        "of": 21,
+        "ids": []
+      }
+    ]
+  },
+  "usage_all_answers": {
+    "latency_s": {
+      "total": 980.8,
+      "mean": 13.6
+    },
+    "tokens": {
+      "input_tokens": 416,
+      "output_tokens": 48500,
+      "cache_read_input_tokens": 906096,
+      "cache_creation_input_tokens": 327146
+    },
+    "cost_usd": 2.0462,
+    "tool_calls": 155
+  }
+}
