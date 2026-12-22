@@ -1,0 +1,221 @@
+{
+  "run": "trial",
+  "answers_rescored": 3,
+  "rescored_with": {
+    "scorer_sha256": "8b6dde9f61366b3a5d1631403d5b8baeb845c7f3d9ac7f7e5b043c89112bd968",
+    "scorer_files": [
+      "eval/scoring.py",
+      "eval/questions.py",
+      "eval/questions.yaml"
+    ],
+    "on_top_of_commit": "b83eea04c2afa66e965259acbf9c6cff71b3af0c",
+    "scorer_files_uncommitted_at_rescore": [
+      "eval/questions.py",
+      "eval/questions.yaml",
+      "eval/scoring.py"
+    ]
+  },
+  "changed_answers": [],
+  "original": {
+    "answer_accuracy": {
+      "mean_rate": 1.0,
+      "lowest_run": {
+        "repeat": 1,
+        "correct": 2,
+        "total": 2,
+        "rate": 1.0
+      },
+      "highest_run": {
+        "repeat": 1,
+        "correct": 2,
+        "total": 2,
+        "rate": 1.0
+      },
+      "passed_all_runs": {
+        "questions": 2,
+        "of": 2
+      },
+      "runs": [
+        {
+          "repeat": 1,
+          "correct": 2,
+          "total": 2,
+          "rate": 1.0
+        }
+      ]
+    },
+    "citation_correctness": {
+      "mean_rate": 1.0,
+      "lowest_run": {
+        "repeat": 1,
+        "correct": 2,
+        "total": 2,
+        "rate": 1.0
+      },
+      "highest_run": {
+        "repeat": 1,
+        "correct": 2,
+        "total": 2,
+        "rate": 1.0
+      },
+      "passed_all_runs": {
+        "questions": 2,
+        "of": 2
+      },
+      "runs": [
+        {
+          "repeat": 1,
+          "correct": 2,
+          "total": 2,
+          "rate": 1.0
+        }
+      ]
+    },
+    "refusal_accuracy_on_refusal_questions": {
+      "mean_rate": 0.0,
+      "lowest_run": {
+        "repeat": 1,
+        "correct": 0,
+        "total": 1,
+        "rate": 0.0
+      },
+      "highest_run": {
+        "repeat": 1,
+        "correct": 0,
+        "total": 1,
+        "rate": 0.0
+      },
+      "passed_all_runs": {
+        "questions": 0,
+        "of": 1
+      },
+      "runs": [
+        {
+          "repeat": 1,
+          "correct": 0,
+          "total": 1,
+          "rate": 0.0
+        }
+      ]
+    },
+    "false_refusals_on_answerable_questions": {
+      "mean_count": 0.0,
+      "highest_run": {
+        "repeat": 1,
+        "count": 0,
+        "of": 2,
+        "ids": []
+      },
+      "questions_refused_in_any_run": [],
+      "runs": [
+        {
+          "repeat": 1,
+          "count": 0,
+          "of": 2,
+          "ids": []
+        }
+      ]
+    }
+  },
+  "rescored": {
+    "answer_accuracy": {
+      "mean_rate": 1.0,
+      "lowest_run": {
+        "repeat": 1,
+        "correct": 2,
+        "total": 2,
+        "rate": 1.0
+      },
+      "highest_run": {
+        "repeat": 1,
+        "correct": 2,
+        "total": 2,
+        "rate": 1.0
+      },
+      "passed_all_runs": {
+        "questions": 2,
+        "of": 2
+      },
+      "runs": [
+        {
+          "repeat": 1,
+          "correct": 2,
+          "total": 2,
+          "rate": 1.0
+        }
+      ]
+    },
+    "citation_correctness": {
+      "mean_rate": 1.0,
+      "lowest_run": {
+        "repeat": 1,
+        "correct": 2,
+        "total": 2,
+        "rate": 1.0
+      },
+      "highest_run": {
+        "repeat": 1,
+        "correct": 2,
+        "total": 2,
+        "rate": 1.0
+      },
+      "passed_all_runs": {
+        "questions": 2,
+        "of": 2
+      },
+      "runs": [
+        {
+          "repeat": 1,
+          "correct": 2,
+          "total": 2,
+          "rate": 1.0
+        }
+      ]
+    },
+    "refusal_accuracy_on_refusal_questions": {
+      "mean_rate": 0.0,
+      "lowest_run": {
+        "repeat": 1,
+        "correct": 0,
+        "total": 1,
+        "rate": 0.0
+      },
+      "highest_run": {
+        "repeat": 1,
+        "correct": 0,
+        "total": 1,
+        "rate": 0.0
+      },
+      "passed_all_runs": {
+        "questions": 0,
+        "of": 1
+      },
+      "runs": [
+        {
+          "repeat": 1,
+          "correct": 0,
+          "total": 1,
+          "rate": 0.0
+        }
+      ]
+    },
+    "false_refusals_on_answerable_questions": {
+      "mean_count": 0.0,
+      "highest_run": {
+        "repeat": 1,
+        "count": 0,
+        "of": 2,
+        "ids": []
+      },
+      "questions_refused_in_any_run": [],
+      "runs": [
+        {
+          "repeat": 1,
+          "count": 0,
+          "of": 2,
+          "ids": []
+        }
+      ]
+    }
+  }
+}

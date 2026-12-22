@@ -21,7 +21,9 @@ results store only repo-relative paths.
 
 Results: eval/results/<run>/run_info.json (git commit, model, prompt), rep<N>/results.jsonl (one row
 per question per repeat) and rep<N>/summary.json, and summary.json across repeats (mean, lowest and
-highest run, questions that passed in every run). A run folder is never overwritten, so every round
+highest run, questions that passed in every run). The refusal number is refusal accuracy on the refusal
+questions only; answerable questions the model refused are counted separately as false refusals.
+Saved answers can be re-scored without a model by eval/rescore.py, which keeps the original scores. A run folder is never overwritten, so every round
 is kept. Baseline and final runs refuse to start if mcp_server/, eval/*.py or eval/questions.yaml has
 uncommitted changes. The model is pinned by full name, and a run stops if the CLI reports another.
 If claude returns an error (for example a usage limit), the run stops and keeps finished answers.
@@ -30,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -261,6 +264,17 @@ def uncommitted_guarded_files() -> list[str]:
     return [line[3:] for line in out.splitlines() if line.strip()]
 
 
+SCORER_FILES = ["eval/scoring.py", "eval/questions.py", "eval/questions.yaml"]
+
+
+def scorer_fingerprint() -> str:
+    """sha256 over the scorer files, with line endings normalised so a checkout on any OS agrees."""
+    h = hashlib.sha256()
+    for rel in SCORER_FILES:
+        h.update(rel.encode() + b"\0" + (ROOT / rel).read_bytes().replace(b"\r\n", b"\n") + b"\0")
+    return h.hexdigest()
+
+
 def needs_clean_tree(run_name: str) -> bool:
     return "baseline" in run_name or "final" in run_name
 
@@ -317,18 +331,23 @@ def run_repeat(rep_dir: Path, ids: list[str], doc: dict, split: dict, model: str
     return rows
 
 
-METRICS = {"answer_accuracy": "answer_correct", "citation_correctness": "citation_correct",
-           "refusal_accuracy": "refusal_correct"}
+# Headline metrics: (per-question score key, which questions it is measured on).
+METRICS = {
+    "answer_accuracy": ("answer_correct", lambda r: not scoring.is_refusal_question(r)),
+    "citation_correctness": ("citation_correct", lambda r: not scoring.is_refusal_question(r)),
+    "refusal_accuracy_on_refusal_questions": ("refusal_correct", scoring.is_refusal_question),
+}
 
 
 def aggregate(reps: list[list[dict]]) -> dict:
-    """Across complete repeats: mean rate, lowest and highest run, questions that passed in every run."""
-    per = [scoring.summarise(rows) for rows in reps]
+    """Across complete repeats: for each headline metric the mean rate, lowest and highest run and
+    the questions that passed in every run; and false refusals of answerable questions, separately."""
     out = {}
-    for metric, key in METRICS.items():
-        runs = [{"repeat": i + 1, **s[metric]} for i, s in enumerate(per)]
+    for metric, (key, measured_on) in METRICS.items():
+        runs = [{"repeat": i + 1, **scoring.rate(key, [r for r in rows if measured_on(r)])}
+                for i, rows in enumerate(reps)]
         rated = [r for r in runs if r["rate"] is not None]
-        ids = sorted({r["id"] for rows in reps for r in rows if r["score"][key] is not None})
+        ids = sorted({r["id"] for rows in reps for r in rows if measured_on(r) and r["score"][key] is not None})
         passed = [i for i in ids if all(any(r["id"] == i and r["score"][key] for r in rows) for rows in reps)]
         out[metric] = {
             "mean_rate": round(sum(r["rate"] for r in rated) / len(rated), 3) if rated else None,
@@ -337,6 +356,13 @@ def aggregate(reps: list[list[dict]]) -> dict:
             "passed_all_runs": {"questions": len(passed), "of": len(ids)},
             "runs": runs,
         }
+    fr = [{"repeat": i + 1, **scoring.false_refusals(rows)} for i, rows in enumerate(reps)]
+    out["false_refusals_on_answerable_questions"] = {
+        "mean_count": round(sum(r["count"] for r in fr) / len(fr), 2) if fr else None,
+        "highest_run": max(fr, key=lambda r: (r["count"], -r["repeat"])) if fr else None,
+        "questions_refused_in_any_run": sorted({i for r in fr for i in r["ids"]}),
+        "runs": fr,
+    }
     return out
 
 
@@ -354,6 +380,7 @@ def run(run_name: str, ids: list[str], model: str, budget_usd: float, repeats: i
     out_dir.mkdir(parents=True)
     info = {"run": run_name, "commit": git_commit(), "uncommitted_guarded_files": dirty, "model": model,
             "repeats_requested": repeats, "question_ids": ids, "max_tier": MAX_TIER, "prompt": PROMPT,
+            "scorer_sha256": scorer_fingerprint(),
             "started": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
     (out_dir / "run_info.json").write_text(json.dumps(info, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     reps, stopped, partial = [], None, []
@@ -371,7 +398,7 @@ def run(run_name: str, ids: list[str], model: str, budget_usd: float, repeats: i
         reps.append(rows)
     every_row = [r for rows in reps for r in rows] + partial
     summary = {
-        **{k: info[k] for k in ["run", "commit", "model", "question_ids", "max_tier"]},
+        **{k: info[k] for k in ["run", "commit", "model", "question_ids", "max_tier", "scorer_sha256"]},
         "repeats_requested": repeats, "repeats_completed": len(reps),
         "answers_in_incomplete_repeat": len(partial), "stopped": stopped,
         "date": every_row[0]["date"] if every_row else None,

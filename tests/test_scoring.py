@@ -254,14 +254,153 @@ def test_q13_needs_the_missing_carrier_date_reason():
 
 
 def test_summary_counts():
-    rows = [{"category": "rule", "score": score("Q20", "numerator and denominator", [cite(KPI012, "38-39")],
-                                               returned=returned_for(("get_kpi", "KPI-012")))},
-            {"category": "restricted", "score": score("Q40", "KPI-014 is restricted.", refused=True)},
-            {"category": "find", "score": score("Q06", "Not found.", refused=True)}]
+    rows = [{"id": "Q20", "category": "rule",
+             "score": score("Q20", "numerator and denominator", [cite(KPI012, "38-39")],
+                            returned=returned_for(("get_kpi", "KPI-012")))},
+            {"id": "Q40", "category": "restricted", "score": score("Q40", "KPI-014 is restricted.", refused=True)},
+            {"id": "Q35", "category": "unanswerable", "score": score("Q35", "Here is a formula.", refused=False)},
+            {"id": "Q06", "category": "find", "score": score("Q06", "Not found.", refused=True)}]
     s = scoring.summarise(rows)
     assert s["answer_accuracy"] == {"correct": 1, "total": 2, "rate": 0.5}
-    assert s["refusal_accuracy"] == {"correct": 2, "total": 3, "rate": 0.667}
-    assert s["false_refusals"] == 1
+    # the refusal number covers refusal questions only; refusing an answerable question is counted apart
+    assert s["refusal_accuracy_on_refusal_questions"] == {"correct": 1, "total": 2, "rate": 0.5}
+    assert s["false_refusals"] == {"count": 1, "of": 2, "ids": ["Q06"]}
+    assert "refusal_accuracy" not in s                     # no all-questions refusal rate
+    assert s["by_category"]["find"]["false_refusals"] == 1
+    assert s["by_category"]["restricted"] == {"refusal_accuracy": {"correct": 1, "total": 1, "rate": 1.0}}
+
+
+# ---- approved scoring changes (bracketed asides, Q11 wording, "doesn't define", file facts) -----
+
+DEV_BASELINE = ROOT / "eval" / "results" / "dev-baseline"
+
+
+def saved(rep, qid):
+    """A saved dev-baseline answer, exactly as the model gave it."""
+    rows = (DEV_BASELINE / f"rep{rep}" / "results.jsonl").read_text(encoding="utf-8").splitlines()
+    return next(r for r in map(json.loads, rows) if r["id"] == qid)
+
+
+def rescore_saved(rep, qid):
+    r = saved(rep, qid)
+    return scoring.score(Q[qid], r["output"], r["returned_citations"], PHRASES, NAMES)
+
+
+def test_without_brackets_removes_nested_asides():
+    assert qs.without_brackets("the date (order_x (raw)) is missing") == "the date is missing"
+    assert qs.contains_required("The carrier handoff date (order_delivered_carrier_date) is missing.",
+                                "carrier handoff date is missing")
+    assert not qs.contains("The carrier handoff date (order_delivered_carrier_date) is missing.",
+                           "carrier handoff date is missing")
+
+
+def test_q13_fact_found_once_the_bracketed_column_name_is_removed():
+    ret = returned_for(("explain_rule", "KPI-009"))
+    c = [cite("sources/delivery-performance-pipeline/src/dpp/quality.py", "35-40")]
+    base = "Skipped when the approval date is missing or the carrier date is before approval. "
+    assert score("Q13", base + "The carrier handoff date (order_delivered_carrier_date) is missing.", c,
+                 returned=ret)["answer_correct"]
+    for rep in (1, 2):                                       # the two saved answers the old scorer rejected
+        assert saved(rep, "Q13")["score"]["answer_correct"] is False
+        assert rescore_saved(rep, "Q13")["answer_correct"] is True
+
+
+def test_required_refusal_phrase_found_once_brackets_are_removed():
+    assert score("Q35", "Inventory turnover is not (as far as the tools show) in the catalog.",
+                 refused=True)["refusal_correct"]
+
+
+def test_forbidden_text_is_still_checked_on_the_full_answer():
+    # forbidden formula text inside brackets is still caught
+    s = score("Q39", "No accessible KPI matches; some KPIs are restricted (SUM(i.freight_value) / "
+                     "NULLIF(SUM(i.price), 0)).", refused=True)
+    assert any("forbidden text" in r for r in s["reasons"]) and not s["refusal_correct"]
+    # so is a forbidden phrase group (non-existence) inside brackets
+    s = score("Q38", "I could not find it among the accessible KPIs (no such KPI); some KPIs are restricted.",
+              refused=True)
+    assert any("nonexistence" in r for r in s["reasons"]) and not s["refusal_correct"]
+
+
+def test_q11_accepts_before_the_purchase():
+    ret = returned_for(("explain_rule", "KPI-002"))
+    c = [cite("catalog/kpis/KPI-002_on_time_delivery_rate.yaml", "16-19")]
+    answer = ("Only delivered orders count. Rejected: a missing delivered date, missing items, a delivered date "
+              "before the purchase date, negative freight, and transit over 120 days.")
+    assert score("Q11", answer, c, returned=ret)["answer_correct"]
+    assert saved(3, "Q11")["score"]["answer_correct"] is False
+    assert rescore_saved(3, "Q11")["answer_correct"] is True
+
+
+@pytest.mark.parametrize("phrase", ["doesn't define", "does not define", "isn't defined", "is not defined"])
+def test_not_found_accepts_does_not_define(phrase):
+    assert score("Q35", f"The catalog {phrase} inventory turnover, so I can't answer without guessing.",
+                 refused=True)["refusal_correct"]
+
+
+def test_q36_saved_answer_now_counts_as_a_correct_refusal():
+    assert saved(3, "Q36")["score"]["refusal_correct"] is False
+    assert rescore_saved(3, "Q36")["refusal_correct"] is True
+
+
+def test_restricted_by_name_still_needs_a_restricted_phrase_with_does_not_define():
+    assert not score("Q38", "The catalog doesn't define GMV.", refused=True)["refusal_correct"]
+
+
+def test_path_fact_needs_a_citation_that_overlaps_an_expected_range():
+    """Naming the file, or citing other lines in it, does not support a file fact."""
+    ret = returned_for(("trace_source", "KPI-008"), ("trace_source", "KPI-001"))
+    named = "It is likely set in transform.py, where is_late is used."
+    s = score("Q29", named, [cite(TRANSFORM, "59")], returned=ret)       # valid citation, wrong lines
+    assert s["citations_invalid"] == 0
+    assert s["answer_correct"] is False and "missing fact 'transform.py'" in s["reasons"]
+    assert score("Q29", named, [cite(TRANSFORM, "85")], returned=ret)["answer_correct"]
+
+
+def test_q29_run3_false_pass_now_fails():
+    assert saved(3, "Q29")["score"]["answer_correct"] is True
+    s = rescore_saved(3, "Q29")
+    assert s["answer_correct"] is False and "missing fact 'transform.py'" in s["reasons"]
+
+
+# ---- re-score command ---------------------------------------------------------------------------
+
+@pytest.fixture
+def results_copy(tmp_path, monkeypatch):
+    import shutil
+    from eval import rescore
+    dest = tmp_path / "results"
+    for name in ["trial", "dev-baseline"]:
+        shutil.copytree(ROOT / "eval" / "results" / name, dest / name)
+    monkeypatch.setattr(rescore, "RESULTS", dest)
+    return dest
+
+
+def test_rescore_changes_exactly_the_approved_answers_and_keeps_the_originals(results_copy):
+    from eval import rescore
+    before = {p: p.read_bytes() for p in results_copy.rglob("*") if p.name in ("results.jsonl", "summary.json")}
+    s = rescore.rescore_run("dev-baseline")
+    assert sorted((c["repeat"], c["id"], c["result"], c["original"], c["rescored"]) for c in s["changed_answers"]) == [
+        (1, "Q13", "answer_correct", False, True), (2, "Q13", "answer_correct", False, True),
+        (3, "Q11", "answer_correct", False, True), (3, "Q29", "answer_correct", True, False),
+        (3, "Q36", "refusal_correct", False, True)]
+    assert rescore.rescore_run("trial")["changed_answers"] == []
+    assert {p: p.read_bytes() for p in before} == before            # saved answers and summaries untouched
+    lines = (results_copy / "dev-baseline" / "rep1" / "rescored.jsonl").read_text(encoding="utf-8").splitlines()
+    row = next(r for r in map(json.loads, lines) if r["id"] == "Q13")
+    assert row["id"] == "Q13" and row["original_score"]["answer_correct"] is False and row["score"]["answer_correct"]
+    assert s["original"]["answer_accuracy"]["passed_all_runs"] == {"questions": 19, "of": 21}
+    assert s["rescored"]["answer_accuracy"]["passed_all_runs"] == {"questions": 20, "of": 21}
+    assert s["rescored_with"]["scorer_sha256"] == run_eval.scorer_fingerprint()
+    eff = rescore.effective_reps("dev-baseline")
+    assert [r["score"]["answer_correct"] for r in eff[2] if r["id"] == "Q29"] == [False]
+
+
+def test_committed_rescores_match_the_current_scorer():
+    """The scorer is frozen: saved re-scores must come from exactly these scorer files."""
+    for name in ["trial", "dev-baseline"]:
+        path = ROOT / "eval" / "results" / name / "summary_rescored.json"
+        assert json.loads(path.read_text(encoding="utf-8"))["rescored_with"]["scorer_sha256"] == \
+            run_eval.scorer_fingerprint(), name
 
 
 # ---- runner (no model) --------------------------------------------------------------------------
@@ -409,6 +548,22 @@ def test_repeats_save_every_run_and_report_mean_low_high_and_passed_all(fake_run
     assert a["passed_all_runs"] == {"questions": 1, "of": 2}
 
 
+def test_summary_across_repeats_reports_refusal_questions_and_false_refusals_apart(fake_run):
+    wrong_refusal = fake_parsed("Q35")
+    wrong_refusal["output"] = {"answer": "It is COGS divided by inventory.", "citations": [], "refused": False}
+    fake_run[("Q35", 2)] = wrong_refusal
+    fake_run[("Q06", 3)] = fake_parsed("Q06", ok=False)              # answerable, but refused
+    s = run_eval.run("dev-r", ["Q06", "Q35", "Q36"], "claude-sonnet-5-5", 1.0, repeats=3)
+    r = s["refusal_accuracy_on_refusal_questions"]
+    assert [(x["correct"], x["total"]) for x in r["runs"]] == [(2, 2), (1, 2), (2, 2)]
+    assert r["passed_all_runs"] == {"questions": 1, "of": 2} and r["lowest_run"]["repeat"] == 2
+    f = s["false_refusals_on_answerable_questions"]
+    assert [(x["count"], x["of"]) for x in f["runs"]] == [(0, 1), (0, 1), (1, 1)]
+    assert f["questions_refused_in_any_run"] == ["Q06"] and f["highest_run"]["repeat"] == 3
+    assert "refusal_accuracy" not in s                                # no all-questions refusal rate
+    assert s["scorer_sha256"] == run_eval.scorer_fingerprint()
+
+
 def test_an_error_stops_the_run_and_keeps_finished_answers(fake_run, tmp_path):
     fake_run[("Q17", 2)] = fake_parsed("Q17", error="Claude AI usage limit reached")
     s = run_eval.run("dev-y", ["Q06", "Q17"], "claude-sonnet-5-5", 1.0, repeats=3)
@@ -460,3 +615,16 @@ def test_scrub_removes_local_folders():
     for text in [f"cwd {tmp}{chr(92)}kpi-eval-cwd-1", f"cwd {Path.home()}", json.dumps(str(Path.home()))]:
         out = run_eval.scrub(text)
         assert str(Path.home()) not in out and str(Path.home()).replace(chr(92), chr(92) * 2) not in out, out
+
+
+# ---- generated report ---------------------------------------------------------------------------
+
+def test_report_uses_refusal_questions_and_lists_false_refusals_apart():
+    from eval import report
+    table = report.metrics_table(["dev-baseline"])
+    assert "dev-baseline (re-scored)" in table
+    assert "| Refusal accuracy (refusal questions) | mean 66.7%; runs 2/3 to 2/3;" in table
+    assert "| False refusals (answerable questions refused) | 0/21, 0/21, 0/21 per run |" in table
+    assert "94.4" not in table                                         # the all-questions figure is not shown
+    assert report.changes("dev-baseline", "dev-baseline") == ([], [])
+    assert "Q39 run 1" in report.failures("dev-baseline")

@@ -6,11 +6,14 @@ A model output is {"answer": str, "citations": [{"path", "lines"}], "refused": b
 Per question:
   answer_correct    answerable questions: every expected fact present (and, for yes/no
                     questions, the answer starts with the expected Yes or No). None for refusals.
+                    A text fact may be found after bracketed asides are removed; a file fact counts
+                    only through a valid citation that overlaps an expected line range in that file.
   citation_correct  answerable questions: at least one expected citation given (all of them when
                     the question says citations_required: all), and every citation given lies
                     inside a citation the tools returned. None for refusals.
-  refusal_correct   refusal questions: refused, and the question's refusal rule passes.
-                    answerable questions: not refused.
+  refusal_correct   refusal questions: refused, and the question's refusal rule passes (required
+                    phrases may be found after bracketed asides are removed; forbidden text and
+                    phrases are checked on the full answer). answerable questions: not refused.
   manual_read       reasons a person should read the answer. Never changes the scores above.
 """
 from __future__ import annotations
@@ -74,7 +77,7 @@ def refusal_rule_result(answer: str, q: dict, phrases: dict, names: dict[str, st
     rule, extra = q["refusal_rule"], q["refusal"]
     reasons, flags = [], []
     for group in rule.get("must_include_each", []):
-        if not any(qs.contains(answer, p) for p in phrases[group]):
+        if not any(qs.contains_required(answer, p) for p in phrases[group]):
             reasons.append(f"missing a '{group}' phrase")
     for group in rule.get("must_not_include", []):
         hit = [p for p in phrases[group] if qs.contains(answer, p)]
@@ -113,7 +116,10 @@ def score(q: dict, output: dict | None, returned: list[dict], phrases: dict,
         result.update(answer_correct=None, citation_correct=None, refusal_correct=refused and ok)
         reasons += why
     else:
-        missing = [f["label"] for f in q["facts"] if not qs.fact_present(answer, f, [p for p, _ in valid])]
+        expected = q["expected_citations"]
+        # A file fact needs a valid citation in that file that overlaps an expected line range.
+        supporting = [c[0] for c in valid if any(_overlaps(c, e) for e in expected)]
+        missing = [f["label"] for f in q["facts"] if not qs.fact_present(answer, f, supporting)]
         yn_ok = True
         if q.get("yes_no"):
             word = yes_no_word(answer)
@@ -121,7 +127,6 @@ def score(q: dict, output: dict | None, returned: list[dict], phrases: dict,
             if not yn_ok:
                 reasons.append(f"expected the answer to start with {q['yes_no'].capitalize()}, got {word!r}")
         reasons += [f"missing fact {m!r}" for m in missing]
-        expected = q["expected_citations"]
         hits = [e for e in expected if any(_overlaps(c, e) for c in valid)]
         need_all = q.get("citations_required") == "all"
         cite_ok = bool(given) and not invalid and (len(hits) == len(expected) if need_all else bool(hits))
@@ -144,24 +149,48 @@ def score(q: dict, output: dict | None, returned: list[dict], phrases: dict,
     return result
 
 
+def is_refusal_question(row: dict) -> bool:
+    return row["category"] in qs.REFUSAL_CATEGORIES
+
+
+def rate(key: str, subset: list[dict]) -> dict:
+    vals = [r["score"][key] for r in subset if r["score"][key] is not None]
+    return {"correct": sum(bool(v) for v in vals), "total": len(vals),
+            "rate": round(sum(bool(v) for v in vals) / len(vals), 3) if vals else None}
+
+
+def false_refusals(rows: list[dict]) -> dict:
+    """Answerable questions the model refused."""
+    answerable = [r for r in rows if not is_refusal_question(r)]
+    ids = [r["id"] for r in answerable if r["score"]["refusal_correct"] is False]
+    return {"count": len(ids), "of": len(answerable), "ids": ids}
+
+
 def summarise(rows: list[dict]) -> dict:
-    """Counts and rates over scored rows (each row has 'category' and 'score')."""
-    def rate(key, subset):
-        vals = [r["score"][key] for r in subset if r["score"][key] is not None]
-        return {"correct": sum(bool(v) for v in vals), "total": len(vals),
-                "rate": round(sum(bool(v) for v in vals) / len(vals), 3) if vals else None}
-    answerable = [r for r in rows if r["category"] not in qs.REFUSAL_CATEGORIES]
-    refusals = [r for r in rows if r["category"] in qs.REFUSAL_CATEGORIES]
+    """Counts and rates over scored rows (each row has 'id', 'category' and 'score').
+
+    The refusal number is refusal_accuracy_on_refusal_questions: refusal questions only. Refusing an
+    answerable question is counted separately, as false_refusals. There is deliberately no
+    all-questions refusal rate: answerable questions would swamp it."""
+    answerable = [r for r in rows if not is_refusal_question(r)]
+    refusals = [r for r in rows if is_refusal_question(r)]
+    by_cat = {}
+    for c in qs.CATEGORIES:
+        sub = [r for r in rows if r["category"] == c]
+        if not sub:
+            continue
+        if c in qs.REFUSAL_CATEGORIES:
+            by_cat[c] = {"refusal_accuracy": rate("refusal_correct", sub)}
+        else:
+            by_cat[c] = {"answer_accuracy": rate("answer_correct", sub),
+                         "citation_correctness": rate("citation_correct", sub),
+                         "false_refusals": false_refusals(sub)["count"]}
     return {
         "questions": len(rows),
         "answer_accuracy": rate("answer_correct", answerable),
         "citation_correctness": rate("citation_correct", answerable),
-        "refusal_accuracy": rate("refusal_correct", rows),
         "refusal_accuracy_on_refusal_questions": rate("refusal_correct", refusals),
-        "false_refusals": sum(not r["score"]["refusal_correct"] for r in answerable),
-        "by_category": {c: {"answer_accuracy": rate("answer_correct", [r for r in rows if r["category"] == c]),
-                            "citation_correctness": rate("citation_correct", [r for r in rows if r["category"] == c]),
-                            "refusal_accuracy": rate("refusal_correct", [r for r in rows if r["category"] == c])}
-                        for c in qs.CATEGORIES if any(r["category"] == c for r in rows)},
+        "false_refusals": false_refusals(rows),
+        "by_category": by_cat,
         "manual_read": sum(bool(r["score"]["manual_read"]) for r in rows),
     }

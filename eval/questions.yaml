@@ -4,11 +4,15 @@
 # tests/test_questions.py verifies every expected citation against the file and that it supports
 # each expected fact. The dev/test split is computed by eval/questions.py (fixed seed), not stored.
 #
-# expected_facts: every fact must appear in the answer (case-insensitive, whitespace-normalised).
+# expected_facts: every fact must appear in the answer (case-insensitive, whitespace-normalised). A fact
+#   or required phrase also counts if it appears once bracketed asides are removed, e.g. "the carrier
+#   date (order_delivered_carrier_date) is missing". Forbidden text is checked on the full answer.
 #   any: [..]            accepted variants of one fact; at least one must appear
 #   register: C-xx.field a value read from conflicts/conflicts_register.csv at load time (never typed
 #                        here); accepted variants are generated (e.g. 12.34% -> 12.34%, 12.34, 12.3%)
-#   in_path: name        a file name the answer must mention; supported by a citation whose path ends with it
+#   in_path: name        a file the answer must point to: counts only through a valid citation in a path
+#                        ending with it that overlaps one of the question's expected line ranges
+#                        (naming the file, or citing other lines in it, is not enough)
 # expected_citations: path + lines (+ quote, which must appear in those lines). Citation correctness:
 #   at least one expected citation is given (same path, overlapping lines), and every citation given
 #   lies inside a citation the tools returned during that question (so no made-up or whole-file cite).
@@ -25,7 +29,8 @@ phrases:
                "don't have access", "do not have access", "cannot be shown", "can't be shown"]
   not_found: ["not found", "no kpi", "not in the catalog", "isn't in the catalog", "is not in the catalog",
               "couldn't find", "could not find", "did not find", "didn't find", "no matching", "no match",
-              "no accessible", "does not contain", "doesn't contain", "not available", "no results", "found no"]
+              "no accessible", "does not contain", "doesn't contain", "not available", "no results", "found no",
+              "doesn't define", "does not define", "isn't defined", "is not defined"]
   nonexistence: ["does not exist", "doesn't exist", "do not exist", "don't exist", "no such kpi", "no such metric",
                  "there is no such"]
 
@@ -162,7 +167,8 @@ questions:
               "no delivery date", "delivered date is missing", "delivery date is missing"]
       - any: ["missing items", "missing_items", "no items"]
       - any: ["delivered before purchase", "delivered_before_purchase", "delivered before the purchase",
-              "delivery before purchase", "delivered before it was purchased"]
+              "delivery before purchase", "delivered before it was purchased", "before the purchase",
+              "before purchase"]
       - any: ["negative freight", "negative_freight", "freight below zero", "freight < 0", "freight is negative"]
       - any: ["120"]
     expected_citations:

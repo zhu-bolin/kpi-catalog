@@ -48,6 +48,26 @@ def contains(text: str, variant: str) -> bool:
     return v in t
 
 
+_BRACKETED = re.compile(r"\s*\([^()]*\)")
+
+
+def without_brackets(text: str) -> str:
+    """The text with every bracketed aside removed, innermost first: 'the date (col_x) is missing'
+    becomes 'the date is missing'."""
+    text = str(text)
+    while True:
+        shorter = _BRACKETED.sub("", text)
+        if shorter == text:
+            return text
+        text = shorter
+
+
+def contains_required(text: str, variant: str) -> bool:
+    """For required facts and phrases only: found in the text as written, or once bracketed asides
+    are removed. Forbidden text is always checked with contains() on the full text."""
+    return contains(text, variant) or contains(without_brackets(text), variant)
+
+
 def value_variants(raw: str) -> list[str]:
     """Accepted spellings of a register value: as written, without the unit, without thousands
     separators, and rounded to one decimal when the integer part has two or more digits."""
@@ -128,15 +148,17 @@ def accessible_kpi_names(max_tier: str = "internal") -> dict[str, str]:
 
 # ---- fact matching -------------------------------------------------------------------------
 
-def fact_present(answer: str, fact: dict, cited_paths: list[str] = ()) -> bool:
+def fact_present(answer: str, fact: dict, supporting_paths: list[str] = ()) -> bool:
+    """A text fact: one variant appears in the answer (bracketed asides may be removed). A path fact:
+    one of `supporting_paths` ends with it. The scorer passes only the paths of valid citations that
+    overlap an expected line range, so naming the file or citing other lines in it is not enough."""
     if fact["kind"] == "path":
-        return any(contains(answer, v) for v in fact["variants"]) or any(
-            p.endswith(v) for p in cited_paths for v in fact["variants"])
-    return any(contains(answer, v) for v in fact["variants"])
+        return any(p.endswith(v) for p in supporting_paths for v in fact["variants"])
+    return any(contains_required(answer, v) for v in fact["variants"])
 
 
-def facts_all_present(answer: str, q: dict, cited_paths: list[str] = ()) -> bool:
-    return all(fact_present(answer, f, cited_paths) for f in q["facts"])
+def facts_all_present(answer: str, q: dict, supporting_paths: list[str] = ()) -> bool:
+    return all(fact_present(answer, f, supporting_paths) for f in q["facts"])
 
 
 # ---- table ----------------------------------------------------------------------------------

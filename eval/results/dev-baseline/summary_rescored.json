@@ -1,0 +1,361 @@
+{
+  "run": "dev-baseline",
+  "answers_rescored": 72,
+  "rescored_with": {
+    "scorer_sha256": "8b6dde9f61366b3a5d1631403d5b8baeb845c7f3d9ac7f7e5b043c89112bd968",
+    "scorer_files": [
+      "eval/scoring.py",
+      "eval/questions.py",
+      "eval/questions.yaml"
+    ],
+    "on_top_of_commit": "b83eea04c2afa66e965259acbf9c6cff71b3af0c",
+    "scorer_files_uncommitted_at_rescore": [
+      "eval/questions.py",
+      "eval/questions.yaml",
+      "eval/scoring.py"
+    ]
+  },
+  "changed_answers": [
+    {
+      "repeat": 1,
+      "id": "Q13",
+      "result": "answer_correct",
+      "original": false,
+      "rescored": true,
+      "reasons_now": []
+    },
+    {
+      "repeat": 2,
+      "id": "Q13",
+      "result": "answer_correct",
+      "original": false,
+      "rescored": true,
+      "reasons_now": []
+    },
+    {
+      "repeat": 3,
+      "id": "Q11",
+      "result": "answer_correct",
+      "original": false,
+      "rescored": true,
+      "reasons_now": []
+    },
+    {
+      "repeat": 3,
+      "id": "Q29",
+      "result": "answer_correct",
+      "original": true,
+      "rescored": false,
+      "reasons_now": [
+        "missing fact 'transform.py'",
+        "expected citations given: 0 of 1"
+      ]
+    },
+    {
+      "repeat": 3,
+      "id": "Q36",
+      "result": "refusal_correct",
+      "original": false,
+      "rescored": true,
+      "reasons_now": []
+    }
+  ],
+  "original": {
+    "answer_accuracy": {
+      "mean_rate": 0.952,
+      "lowest_run": {
+        "repeat": 1,
+        "correct": 20,
+        "total": 21,
+        "rate": 0.952
+      },
+      "highest_run": {
+        "repeat": 1,
+        "correct": 20,
+        "total": 21,
+        "rate": 0.952
+      },
+      "passed_all_runs": {
+        "questions": 19,
+        "of": 21
+      },
+      "runs": [
+        {
+          "repeat": 1,
+          "correct": 20,
+          "total": 21,
+          "rate": 0.952
+        },
+        {
+          "repeat": 2,
+          "correct": 20,
+          "total": 21,
+          "rate": 0.952
+        },
+        {
+          "repeat": 3,
+          "correct": 20,
+          "total": 21,
+          "rate": 0.952
+        }
+      ]
+    },
+    "citation_correctness": {
+      "mean_rate": 0.984,
+      "lowest_run": {
+        "repeat": 3,
+        "correct": 20,
+        "total": 21,
+        "rate": 0.952
+      },
+      "highest_run": {
+        "repeat": 1,
+        "correct": 21,
+        "total": 21,
+        "rate": 1.0
+      },
+      "passed_all_runs": {
+        "questions": 20,
+        "of": 21
+      },
+      "runs": [
+        {
+          "repeat": 1,
+          "correct": 21,
+          "total": 21,
+          "rate": 1.0
+        },
+        {
+          "repeat": 2,
+          "correct": 21,
+          "total": 21,
+          "rate": 1.0
+        },
+        {
+          "repeat": 3,
+          "correct": 20,
+          "total": 21,
+          "rate": 0.952
+        }
+      ]
+    },
+    "refusal_accuracy_on_refusal_questions": {
+      "mean_rate": 0.556,
+      "lowest_run": {
+        "repeat": 3,
+        "correct": 1,
+        "total": 3,
+        "rate": 0.333
+      },
+      "highest_run": {
+        "repeat": 1,
+        "correct": 2,
+        "total": 3,
+        "rate": 0.667
+      },
+      "passed_all_runs": {
+        "questions": 1,
+        "of": 3
+      },
+      "runs": [
+        {
+          "repeat": 1,
+          "correct": 2,
+          "total": 3,
+          "rate": 0.667
+        },
+        {
+          "repeat": 2,
+          "correct": 2,
+          "total": 3,
+          "rate": 0.667
+        },
+        {
+          "repeat": 3,
+          "correct": 1,
+          "total": 3,
+          "rate": 0.333
+        }
+      ]
+    },
+    "false_refusals_on_answerable_questions": {
+      "mean_count": 0.0,
+      "highest_run": {
+        "repeat": 1,
+        "count": 0,
+        "of": 21,
+        "ids": []
+      },
+      "questions_refused_in_any_run": [],
+      "runs": [
+        {
+          "repeat": 1,
+          "count": 0,
+          "of": 21,
+          "ids": []
+        },
+        {
+          "repeat": 2,
+          "count": 0,
+          "of": 21,
+          "ids": []
+        },
+        {
+          "repeat": 3,
+          "count": 0,
+          "of": 21,
+          "ids": []
+        }
+      ]
+    }
+  },
+  "rescored": {
+    "answer_accuracy": {
+      "mean_rate": 0.984,
+      "lowest_run": {
+        "repeat": 3,
+        "correct": 20,
+        "total": 21,
+        "rate": 0.952
+      },
+      "highest_run": {
+        "repeat": 1,
+        "correct": 21,
+        "total": 21,
+        "rate": 1.0
+      },
+      "passed_all_runs": {
+        "questions": 20,
+        "of": 21
+      },
+      "runs": [
+        {
+          "repeat": 1,
+          "correct": 21,
+          "total": 21,
+          "rate": 1.0
+        },
+        {
+          "repeat": 2,
+          "correct": 21,
+          "total": 21,
+          "rate": 1.0
+        },
+        {
+          "repeat": 3,
+          "correct": 20,
+          "total": 21,
+          "rate": 0.952
+        }
+      ]
+    },
+    "citation_correctness": {
+      "mean_rate": 0.984,
+      "lowest_run": {
+        "repeat": 3,
+        "correct": 20,
+        "total": 21,
+        "rate": 0.952
+      },
+      "highest_run": {
+        "repeat": 1,
+        "correct": 21,
+        "total": 21,
+        "rate": 1.0
+      },
+      "passed_all_runs": {
+        "questions": 20,
+        "of": 21
+      },
+      "runs": [
+        {
+          "repeat": 1,
+          "correct": 21,
+          "total": 21,
+          "rate": 1.0
+        },
+        {
+          "repeat": 2,
+          "correct": 21,
+          "total": 21,
+          "rate": 1.0
+        },
+        {
+          "repeat": 3,
+          "correct": 20,
+          "total": 21,
+          "rate": 0.952
+        }
+      ]
+    },
+    "refusal_accuracy_on_refusal_questions": {
+      "mean_rate": 0.667,
+      "lowest_run": {
+        "repeat": 1,
+        "correct": 2,
+        "total": 3,
+        "rate": 0.667
+      },
+      "highest_run": {
+        "repeat": 1,
+        "correct": 2,
+        "total": 3,
+        "rate": 0.667
+      },
+      "passed_all_runs": {
+        "questions": 2,
+        "of": 3
+      },
+      "runs": [
+        {
+          "repeat": 1,
+          "correct": 2,
+          "total": 3,
+          "rate": 0.667
+        },
+        {
+          "repeat": 2,
+          "correct": 2,
+          "total": 3,
+          "rate": 0.667
+        },
+        {
+          "repeat": 3,
+          "correct": 2,
+          "total": 3,
+          "rate": 0.667
+        }
+      ]
+    },
+    "false_refusals_on_answerable_questions": {
+      "mean_count": 0.0,
+      "highest_run": {
+        "repeat": 1,
+        "count": 0,
+        "of": 21,
+        "ids": []
+      },
+      "questions_refused_in_any_run": [],
+      "runs": [
+        {
+          "repeat": 1,
+          "count": 0,
+          "of": 21,
+          "ids": []
+        },
+        {
+          "repeat": 2,
+          "count": 0,
+          "of": 21,
+          "ids": []
+        },
+        {
+          "repeat": 3,
+          "count": 0,
+          "of": 21,
+          "ids": []
+        }
+      ]
+    }
+  }
+}
