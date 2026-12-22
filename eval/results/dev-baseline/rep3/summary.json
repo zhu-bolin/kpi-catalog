@@ -1,0 +1,141 @@
+{
+  "questions": 24,
+  "answer_accuracy": {
+    "correct": 20,
+    "total": 21,
+    "rate": 0.952
+  },
+  "citation_correctness": {
+    "correct": 20,
+    "total": 21,
+    "rate": 0.952
+  },
+  "refusal_accuracy": {
+    "correct": 22,
+    "total": 24,
+    "rate": 0.917
+  },
+  "refusal_accuracy_on_refusal_questions": {
+    "correct": 1,
+    "total": 3,
+    "rate": 0.333
+  },
+  "false_refusals": 0,
+  "by_category": {
+    "find": {
+      "answer_accuracy": {
+        "correct": 6,
+        "total": 6,
+        "rate": 1.0
+      },
+      "citation_correctness": {
+        "correct": 6,
+        "total": 6,
+        "rate": 1.0
+      },
+      "refusal_accuracy": {
+        "correct": 6,
+        "total": 6,
+        "rate": 1.0
+      }
+    },
+    "rule": {
+      "answer_accuracy": {
+        "correct": 5,
+        "total": 6,
+        "rate": 0.833
+      },
+      "citation_correctness": {
+        "correct": 6,
+        "total": 6,
+        "rate": 1.0
+      },
+      "refusal_accuracy": {
+        "correct": 6,
+        "total": 6,
+        "rate": 1.0
+      }
+    },
+    "conflict": {
+      "answer_accuracy": {
+        "correct": 5,
+        "total": 5,
+        "rate": 1.0
+      },
+      "citation_correctness": {
+        "correct": 5,
+        "total": 5,
+        "rate": 1.0
+      },
+      "refusal_accuracy": {
+        "correct": 5,
+        "total": 5,
+        "rate": 1.0
+      }
+    },
+    "trace": {
+      "answer_accuracy": {
+        "correct": 4,
+        "total": 4,
+        "rate": 1.0
+      },
+      "citation_correctness": {
+        "correct": 3,
+        "total": 4,
+        "rate": 0.75
+      },
+      "refusal_accuracy": {
+        "correct": 4,
+        "total": 4,
+        "rate": 1.0
+      }
+    },
+    "unanswerable": {
+      "answer_accuracy": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "citation_correctness": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "refusal_accuracy": {
+        "correct": 1,
+        "total": 2,
+        "rate": 0.5
+      }
+    },
+    "restricted": {
+      "answer_accuracy": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "citation_correctness": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "refusal_accuracy": {
+        "correct": 0,
+        "total": 1,
+        "rate": 0.0
+      }
+    }
+  },
+  "manual_read": 6,
+  "latency_s": {
+    "total": 264.7,
+    "mean": 11.0
+  },
+  "tokens": {
+    "input_tokens": 144,
+    "output_tokens": 16890,
+    "cache_read_input_tokens": 307927,
+    "cache_creation_input_tokens": 96518
+  },
+  "cost_usd": 0.6403,
+  "tool_calls": 56
+}
