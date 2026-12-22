@@ -265,7 +265,23 @@ def test_notes_that_mention_a_restricted_kpi_lose_the_whole_sentence_and_its_lin
         assert c["text"] == "\n".join(lines[int(a) - 1:int(b or a)]) if c["path"] == "catalog/kpis/KPI-012_freight_per_kg.yaml" else True
 
 
-NOTE = "Some KPIs are restricted at the current access level and are never shown in search results."
+from mcp_server.catalog_service import RESTRICTED_NOTE as NOTE  # noqa: E402
+
+
+def test_search_note_tells_the_model_what_to_do_and_names_no_kpi():
+    assert NOTE.startswith("Some KPIs are restricted at the current access level and are never shown")
+    for s in ["not found among the accessible KPIs", "some KPIs are restricted", "Do not say it does not exist",
+              "do not offer a similar KPI's formula as the answer"]:
+        assert s in NOTE, s
+    assert not re.search(r"KPI-\d{3}", NOTE)
+    assert not any(DOCS[k]["name"].lower() in NOTE.lower() for k in DOCS)
+
+
+def test_server_instructions_give_the_same_rule():
+    from mcp_server.server import INSTRUCTIONS
+    assert "not found among the accessible KPIs" in INSTRUCTIONS and "similar KPI's formula" in INSTRUCTIONS
+    assert "field_origins" in INSTRUCTIONS
+    assert not any(DOCS[k]["name"].lower() in INSTRUCTIONS.lower() for k in RESTRICTED)
 
 
 async def test_restricted_name_and_made_up_word_get_identical_search_responses(client):
@@ -363,3 +379,133 @@ async def test_tools_do_not_modify_any_repo_file(client):
             await call(client, tool, {"kpi_id": kpi_id})
     await call(client, "search_kpis", {"query": "late"})
     assert {p: (p.stat().st_mtime_ns, p.stat().st_size) for p in watched} == before
+
+
+# ---- field origins -------------------------------------------------------------------------------
+
+TRANSFORM = "sources/delivery-performance-pipeline/src/dpp/transform.py"
+
+
+def origin(r, field):
+    return next((o for o in r["field_origins"] if o["field"] == field), None)
+
+
+@pytest.mark.parametrize("tool", ["trace_source", "explain_rule"])
+@pytest.mark.parametrize("kpi_id", ["KPI-003", "KPI-004"])
+async def test_a_flag_used_by_a_kpi_comes_with_the_line_that_sets_it(client, tool, kpi_id):
+    r = await call(client, tool, {"kpi_id": kpi_id})
+    o = origin(r, "is_late")
+    assert o and [(c["path"], c["lines"]) for c in o["set_by"]] == [(TRANSFORM, "85")]
+    assert all("is_late" in c["text"] for c in o["used_in"])
+    assert {"path": TRANSFORM, "lines": "85", "text": o["set_by"][0]["text"]} in r["citations"]
+    assert_citations_match_files(r)
+
+
+async def test_measures_used_by_a_measure_come_with_their_definitions(client):
+    r = await call(client, "trace_source", {"kpi_id": "KPI-007"})
+    assert {o["field"] for o in r["field_origins"]} == {"[Avg Promised Days]", "[Avg Transit Days]"}
+    for o in r["field_origins"]:
+        assert o["set_by"][0]["text"].startswith(o["field"][1:-1] + " =")
+
+
+async def test_no_origin_when_the_kpi_already_cites_the_setting_line(client):
+    r = await call(client, "trace_source", {"kpi_id": "KPI-008"})       # cites transform.py:84-85 itself
+    assert origin(r, "is_late") is None and origin(r, "days_late") is None
+
+
+async def test_field_origins_use_only_lines_cited_by_accessible_kpis(client):
+    allowed_lines, restricted_lines = set(), set()
+    for k, d in DOCS.items():
+        for s in d["sources"]:
+            a, _, b = s["lines"].partition("-")
+            span = {(s["path"], n) for n in range(int(a), int(b or a) + 1)}
+            (allowed_lines if k in ALLOWED else restricted_lines).update(span)
+    seen = 0
+    for kpi_id in ALLOWED:
+        for tool in ["trace_source", "explain_rule"]:
+            for o in (await call(client, tool, {"kpi_id": kpi_id}))["field_origins"]:
+                for c in o["set_by"]:
+                    a, _, b = c["lines"].partition("-")
+                    span = {(c["path"], n) for n in range(int(a), int(b or a) + 1)}
+                    assert span <= allowed_lines and not span & restricted_lines, (kpi_id, c)
+                    seen += 1
+    assert seen > 0
+
+
+def planted_copy(tmp_path):
+    import shutil
+    for d in ["catalog", "conflicts", "sources"]:
+        shutil.copytree(ROOT / d, tmp_path / d)
+    return tmp_path
+
+
+def add_source(root, kpi_id, source):
+    import yaml
+    path = next((root / "catalog" / "kpis").glob(f"{kpi_id}_*.yaml"))
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    doc["sources"].append(source)
+    path.write_text(yaml.safe_dump(doc, sort_keys=False, allow_unicode=True), encoding="utf-8")
+
+
+def edit_line(root, rel, n, new_text):
+    path = root / rel
+    lines = path.read_text(encoding="utf-8").splitlines()
+    if n == len(lines) + 1:
+        lines.append(new_text)
+    else:
+        lines[n - 1] = new_text
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def origins_everywhere(svc, kpi_id):
+    return [o for tool in ["trace_source", "explain_rule"] for o in getattr(svc, tool)(kpi_id)["field_origins"]]
+
+
+def test_leak_a_setter_cited_only_by_a_restricted_kpi_is_never_offered(tmp_path):
+    from mcp_server.catalog_service import CatalogService
+    root = planted_copy(tmp_path)
+    n = len((root / TRANSFORM).read_text(encoding="utf-8").splitlines()) + 1
+    edit_line(root, TRANSFORM, n, '    df["hidden_col"] = df["order_id"]')
+    views = "sources/delivery-performance-pipeline/sql/views.sql"
+    edit_line(root, views, 42, "    AVG(CASE WHEN f.is_late = 1 AND f.hidden_col IS NOT NULL THEN 1.0 ELSE 0.0 END) AS late_rate,")
+    add_source(root, "KPI-014", {"report": "planted", "role": "derives-input", "path": TRANSFORM,
+                                 "lines": str(n), "expression": 'df["hidden_col"]'})
+    for kpi_id in ["KPI-003"]:
+        out = origins_everywhere(CatalogService(root=root), kpi_id)
+        assert not any(o["field"] == "hidden_col" for o in out)
+        assert "hidden_col\"] =" not in json.dumps(out)
+    # control: at the confidential tier that KPI is accessible and the same line is offered
+    out = origins_everywhere(CatalogService(max_tier="confidential", root=root), "KPI-003")
+    assert any(o["field"] == "hidden_col" for o in out)
+
+
+def test_leak_a_setter_line_a_restricted_kpi_calculates_on_is_never_returned(tmp_path):
+    from mcp_server.catalog_service import CatalogService
+    root = planted_copy(tmp_path)
+    add_source(root, "KPI-014", {"report": "planted", "role": "calculates", "path": TRANSFORM,
+                                 "lines": "85", "expression": "is_late"})
+    for kpi_id in ["KPI-003", "KPI-004"]:
+        svc = CatalogService(root=root)
+        assert not any(o["field"] == "is_late" for o in origins_everywhere(svc, kpi_id))
+        for tool in ["trace_source", "explain_rule"]:
+            for c in [c for c in svc_citations(getattr(svc, tool)(kpi_id)) if c["path"] == TRANSFORM]:
+                a, _, b = c["lines"].partition("-")
+                assert not int(a) <= 85 <= int(b or a), (kpi_id, tool, c)
+    assert any(o["field"] == "is_late"
+               for o in origins_everywhere(CatalogService(max_tier="confidential", root=root), "KPI-003"))
+
+
+def test_leak_a_setter_line_naming_a_restricted_kpi_is_never_returned(tmp_path):
+    from mcp_server.catalog_service import CatalogService
+    root = planted_copy(tmp_path)
+    name = DOCS["KPI-014"]["name"]
+    edit_line(root, TRANSFORM, 85, f'    df["is_late"] = df["days_late"] > 0  # also feeds {name}')
+    out = origins_everywhere(CatalogService(root=root), "KPI-003")
+    assert not any(o["field"] == "is_late" for o in out)
+    assert name.lower() not in json.dumps(CatalogService(root=root).trace_source("KPI-003")).lower()
+    assert any(o["field"] == "is_late"
+               for o in origins_everywhere(CatalogService(max_tier="confidential", root=root), "KPI-003"))
+
+
+def svc_citations(result):
+    return list(citations_in(result))

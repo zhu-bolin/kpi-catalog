@@ -29,7 +29,17 @@ TIERS = ["public", "internal", "confidential"]
 DEFAULT_MAX_TIER = "internal"
 KPI_ID = re.compile(r"^KPI-\d{3}$")
 REDACTED = "[restricted]"
-RESTRICTED_NOTE = "Some KPIs are restricted at the current access level and are never shown in search results."
+RESTRICTED_NOTE = ("Some KPIs are restricted at the current access level and are never shown in search results. "
+                   "If the user named a KPI and none of these results is that KPI, tell the user it was not found "
+                   "among the accessible KPIs and that some KPIs are restricted. Do not say it does not exist, "
+                   "and do not offer a similar KPI's formula as the answer.")
+
+# Lines that set a field, for field_origins. A Python column assignment (df["field"] = ...) sets a
+# table column; a Power BI measure definition (Name = ...) sets a measure, used as [Name]. Fields are
+# matched by name only within the same source project (sources/<project>/...).
+PY_COLUMN_SET = re.compile(r"""\[\s*["'](\w+)["']\s*\]\s*=(?!=)""")
+DAX_MEASURE_SET = re.compile(r"^\s*([A-Za-z][\w %./-]*?)\s+=\s")
+DAX_MEASURE_USE = re.compile(r"(?<![\w\]])\[([^\[\]]+)\]")
 
 STOPWORDS = set("""a an and are as at be by can do does for from how i in is it its kpi kpis me measure
 metric of on or our show tell that the this to us we what when where which who why with you your""".split())
@@ -195,6 +205,67 @@ class CatalogService:
         dpp = f"sources/delivery-performance-pipeline/src/dpp/{name}"
         return dpp if (self.root / dpp).is_file() else None
 
+    @staticmethod
+    def _project(path: str) -> str:
+        return "/".join(path.split("/")[:2])
+
+    def _field_setters(self, kpis: dict[str, dict]) -> dict[tuple[str, str], list[tuple[str, int]]]:
+        """{(project, field): [(path, line), ...]}: every line cited in an accessible KPI's sources that
+        sets a field. Measures are keyed as '[Name]'. Restricted KPIs' citations are never used."""
+        out: dict[tuple[str, str], list[tuple[str, int]]] = {}
+        for k in kpis.values():
+            if not self._allowed(k):
+                continue
+            for s in k["sources"]:
+                a, b = _line_range(s["lines"])
+                lines = self._read_lines(s["path"])
+                for n in range(a, b + 1):
+                    text = lines[n - 1]
+                    if s["path"].endswith(".py"):
+                        fields = PY_COLUMN_SET.findall(text)
+                    elif s["path"].endswith(".md"):
+                        m = DAX_MEASURE_SET.match(text)
+                        fields = [f"[{m.group(1)}]"] if m else []
+                    else:
+                        fields = []
+                    for f in fields:
+                        locs = out.setdefault((self._project(s["path"]), f), [])
+                        if (s["path"], n) not in locs:
+                            locs.append((s["path"], n))
+        return out
+
+    @staticmethod
+    def _uses(text: str, field: str) -> bool:
+        if field.startswith("["):
+            return field[1:-1] in DAX_MEASURE_USE.findall(text)
+        return re.search(rf"(?<!\w){re.escape(field)}(?!\w)", text) is not None
+
+    def _field_origins(self, kpis: dict[str, dict], ctx, kpi: dict) -> list[dict]:
+        """For each field the KPI's source lines use but do not set: the cited lines that set it.
+
+        Only lines the KPI shows (after the access rule) are searched for uses, only lines cited by
+        accessible KPIs are offered as setters, and each setter line goes through _cite, so a line a
+        restricted KPI calculates on, or one naming a restricted KPI, is never returned."""
+        own = [c for s in kpi["sources"] for c in self._cite_spec(ctx, s["path"], s["lines"])]
+        own_lines = set()
+        for c in own:
+            a, b = _line_range(c["lines"])
+            own_lines |= {(c["path"], n) for n in range(a, b + 1)}
+        origins = []
+        for (project, field), locs in sorted(self._field_setters(kpis).items()):
+            if any(loc in own_lines for loc in locs):
+                continue                      # the KPI already cites where this field is set
+            used_in = [c for c in own if self._project(c["path"]) == project and self._uses(c["text"], field)]
+            if not used_in:
+                continue
+            set_by = [x for path, n in locs for x in self._cite(ctx, path, n, n)]
+            if set_by:
+                origins.append({"field": field, "used_in": used_in, "set_by": set_by})
+        return origins
+
+    FIELD_ORIGINS_NOTE = ("field_origins: for each field this KPI's source lines use but do not set (a table "
+                          "column, or a Power BI measure written [Name]), the cited lines that set it.")
+
     def _lookup(self, kpi_id: str):
         """(kpis, register, ctx, kpi) or a not_found / restricted response."""
         kpi_id = (kpi_id or "").strip().upper()
@@ -287,8 +358,12 @@ class CatalogService:
             cites = self._cite_spec(ctx, s["path"], s["lines"])
             rules.append({"report": s["report"], "rule": s["expression"], "citations": cites})
             citations += cites
+        origins = self._field_origins(kpis, ctx, k)
+        for o in origins:
+            citations += o["used_in"] + o["set_by"]
         body = {"status": "ok", "kpi_id": k["id"], "name": k["name"], "formula_words": k["formula"]["words"],
-                "filters": filters, "row_level_rules": rules, "citations": citations}
+                "filters": filters, "row_level_rules": rules, "field_origins": origins,
+                "note": self.FIELD_ORIGINS_NOTE, "citations": citations}
         return self._finish(ctx, body)
 
     def list_conflicts(self, kpi_id: str) -> dict:
@@ -338,8 +413,11 @@ class CatalogService:
             places.append({"report": s["report"], "role": s["role"], "expression": s["expression"],
                            **({"variant": s["variant"]} if s.get("variant") else {}), "citations": cites})
             citations += cites
+        origins = self._field_origins(kpis, ctx, k)
+        for o in origins:
+            citations += o["set_by"]
         body = {"status": "ok", "kpi_id": k["id"], "name": k["name"],
                 "note": "role 'calculates' = the KPI is computed here; 'derives-input' = a row-level field "
-                        "or population rule it depends on.",
-                "sources": places, "citations": citations}
+                        "or population rule it depends on. " + self.FIELD_ORIGINS_NOTE,
+                "sources": places, "field_origins": origins, "citations": citations}
         return self._finish(ctx, body)

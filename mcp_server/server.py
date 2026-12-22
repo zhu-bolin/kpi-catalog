@@ -24,7 +24,12 @@ Answers questions about an enterprise KPI catalog built from legacy delivery and
 Every factual result carries a `citations` list of {path, lines, text} read from the repo at call time;
 quote or cite them in your answer. Use search_kpis first when you do not know the KPI id. A result with
 status "not_found" means the catalog does not contain it; do not guess. A result with status "restricted"
-means the KPI is above this server's access tier; say that access is restricted and give no details."""
+means the KPI is above this server's access tier; say that access is restricted and give no details.
+Search never shows restricted KPIs. When a search result carries a note that some KPIs are restricted and
+the user named a KPI that is not among the results, say it was not found among the accessible KPIs and that
+some KPIs are restricted; do not say it does not exist, and do not offer a similar KPI's formula as the
+answer. trace_source and explain_rule also return field_origins: when a KPI's source lines use a field set
+elsewhere (for example a flag column computed in the ETL), the cited lines that set it."""
 
 
 def build_server(max_tier: str = DEFAULT_MAX_TIER) -> MCPServer:
@@ -35,7 +40,8 @@ def build_server(max_tier: str = DEFAULT_MAX_TIER) -> MCPServer:
     def search_kpis(query: str) -> dict[str, Any]:
         """Find KPIs by keywords. Matches the KPI name, definition, formula description, dimensions
         and notes, and returns ranked KPI ids with their names and one-line definitions. Use this first
-        when you only know what a metric is about (for example "late deliveries" or "review score")."""
+        when you only know what a metric is about (for example "late deliveries" or "review score").
+        Results are keyword matches, not necessarily the KPI asked for; read the note on the response."""
         return catalog.search_kpis(query)
 
     @mcp.tool(annotations=READ_ONLY)
@@ -50,7 +56,8 @@ def build_server(max_tier: str = DEFAULT_MAX_TIER) -> MCPServer:
     def explain_rule(kpi_id: str) -> dict[str, Any]:
         """The business rules behind one KPI: each filter or exclusion (which orders are in or out)
         and each row-level rule it depends on (for example how lateness is derived), with the source
-        lines that implement each one."""
+        lines that implement each one. field_origins lists, for each field the KPI's source lines use
+        but do not set (a column, or a Power BI measure), the cited lines that set it."""
         return catalog.explain_rule(kpi_id)
 
     @mcp.tool(annotations=READ_ONLY)
@@ -64,7 +71,8 @@ def build_server(max_tier: str = DEFAULT_MAX_TIER) -> MCPServer:
     def trace_source(kpi_id: str) -> dict[str, Any]:
         """Every place one KPI is calculated or gets an input from: report name, role, the expression,
         and the actual source lines read from the file (SQL views, Python ETL, Power BI DAX, and the
-        SIMULATED legacy team reports)."""
+        SIMULATED legacy team reports). field_origins adds, for each field those lines use but do not
+        set (a column such as a flag computed in the ETL, or a Power BI measure), the lines that set it."""
         return catalog.trace_source(kpi_id)
 
     return mcp
