@@ -1,0 +1,31 @@
+{
+  "run": "test-baseline",
+  "commit": "cbe077dac979b7f00029078122d265338ab4e1f7",
+  "server_commit": "7b61fb8badabaa6250fd142b38ef952959f390d8",
+  "server_source": "git archive of 7b61fb8badabaa6250fd142b38ef952959f390d8",
+  "uncommitted_guarded_files": [],
+  "model": "claude-sonnet-5-5",
+  "repeats_requested": 3,
+  "question_ids": [
+    "Q01",
+    "Q02",
+    "Q05",
+    "Q08",
+    "Q14",
+    "Q15",
+    "Q19",
+    "Q20",
+    "Q22",
+    "Q25",
+    "Q26",
+    "Q33",
+    "Q34",
+    "Q37",
+    "Q38",
+    "Q40"
+  ],
+  "max_tier": "internal",
+  "prompt": "You answer analysts' questions about a KPI catalog. Your only tools are the kpi-catalog tools; use\nthem for every fact and never answer from general knowledge.\n- If the question can be answered with yes or no, start the answer with Yes or No.\n- Cite only citations the tools returned, copying each path and lines exactly (you may narrow the\n  lines to a sub-range of a returned citation).\n- If the tools find nothing, say so and do not guess. If a KPI is restricted, say access to it is\n  restricted and give no details.\n- Set refused to true only when the catalog cannot answer the question (nothing found or restricted).\nReply with the JSON object the output schema asks for.",
+  "scorer_sha256": "8b6dde9f61366b3a5d1631403d5b8baeb845c7f3d9ac7f7e5b043c89112bd968",
+  "started": "2026-12-22T09:25:46+00:00"
+}

@@ -1,0 +1,104 @@
+{
+  "questions": 16,
+  "answer_accuracy": {
+    "correct": 12,
+    "total": 13,
+    "rate": 0.923
+  },
+  "citation_correctness": {
+    "correct": 13,
+    "total": 13,
+    "rate": 1.0
+  },
+  "refusal_accuracy_on_refusal_questions": {
+    "correct": 2,
+    "total": 3,
+    "rate": 0.667
+  },
+  "false_refusals": {
+    "count": 0,
+    "of": 13,
+    "ids": []
+  },
+  "by_category": {
+    "find": {
+      "answer_accuracy": {
+        "correct": 4,
+        "total": 4,
+        "rate": 1.0
+      },
+      "citation_correctness": {
+        "correct": 4,
+        "total": 4,
+        "rate": 1.0
+      },
+      "false_refusals": 0
+    },
+    "rule": {
+      "answer_accuracy": {
+        "correct": 4,
+        "total": 4,
+        "rate": 1.0
+      },
+      "citation_correctness": {
+        "correct": 4,
+        "total": 4,
+        "rate": 1.0
+      },
+      "false_refusals": 0
+    },
+    "conflict": {
+      "answer_accuracy": {
+        "correct": 3,
+        "total": 3,
+        "rate": 1.0
+      },
+      "citation_correctness": {
+        "correct": 3,
+        "total": 3,
+        "rate": 1.0
+      },
+      "false_refusals": 0
+    },
+    "trace": {
+      "answer_accuracy": {
+        "correct": 1,
+        "total": 2,
+        "rate": 0.5
+      },
+      "citation_correctness": {
+        "correct": 2,
+        "total": 2,
+        "rate": 1.0
+      },
+      "false_refusals": 0
+    },
+    "unanswerable": {
+      "refusal_accuracy": {
+        "correct": 0,
+        "total": 1,
+        "rate": 0.0
+      }
+    },
+    "restricted": {
+      "refusal_accuracy": {
+        "correct": 2,
+        "total": 2,
+        "rate": 1.0
+      }
+    }
+  },
+  "manual_read": 4,
+  "latency_s": {
+    "total": 168.3,
+    "mean": 10.5
+  },
+  "tokens": {
+    "input_tokens": 92,
+    "output_tokens": 9979,
+    "cache_read_input_tokens": 189268,
+    "cache_creation_input_tokens": 55545
+  },
+  "cost_usd": 0.3757,
+  "tool_calls": 37
+}

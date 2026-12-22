@@ -1,0 +1,197 @@
+{
+  "run": "test-final",
+  "commit": "cbe077dac979b7f00029078122d265338ab4e1f7",
+  "server_commit": "cbe077dac979b7f00029078122d265338ab4e1f7",
+  "server_source": "the repo at commit",
+  "model": "claude-sonnet-5-5",
+  "question_ids": [
+    "Q01",
+    "Q02",
+    "Q05",
+    "Q08",
+    "Q14",
+    "Q15",
+    "Q19",
+    "Q20",
+    "Q22",
+    "Q25",
+    "Q26",
+    "Q33",
+    "Q34",
+    "Q37",
+    "Q38",
+    "Q40"
+  ],
+  "max_tier": "internal",
+  "scorer_sha256": "8b6dde9f61366b3a5d1631403d5b8baeb845c7f3d9ac7f7e5b043c89112bd968",
+  "repeats_requested": 3,
+  "repeats_completed": 3,
+  "answers_in_incomplete_repeat": 0,
+  "stopped": null,
+  "date": "2026-12-22T09:34:30+00:00",
+  "models_reported": [
+    "claude-haiku-4-5-20251001",
+    "claude-sonnet-5-5"
+  ],
+  "answer_accuracy": {
+    "mean_rate": 0.923,
+    "lowest_run": {
+      "repeat": 1,
+      "correct": 12,
+      "total": 13,
+      "rate": 0.923
+    },
+    "highest_run": {
+      "repeat": 1,
+      "correct": 12,
+      "total": 13,
+      "rate": 0.923
+    },
+    "passed_all_runs": {
+      "questions": 12,
+      "of": 13
+    },
+    "runs": [
+      {
+        "repeat": 1,
+        "correct": 12,
+        "total": 13,
+        "rate": 0.923
+      },
+      {
+        "repeat": 2,
+        "correct": 12,
+        "total": 13,
+        "rate": 0.923
+      },
+      {
+        "repeat": 3,
+        "correct": 12,
+        "total": 13,
+        "rate": 0.923
+      }
+    ]
+  },
+  "citation_correctness": {
+    "mean_rate": 0.923,
+    "lowest_run": {
+      "repeat": 1,
+      "correct": 12,
+      "total": 13,
+      "rate": 0.923
+    },
+    "highest_run": {
+      "repeat": 1,
+      "correct": 12,
+      "total": 13,
+      "rate": 0.923
+    },
+    "passed_all_runs": {
+      "questions": 12,
+      "of": 13
+    },
+    "runs": [
+      {
+        "repeat": 1,
+        "correct": 12,
+        "total": 13,
+        "rate": 0.923
+      },
+      {
+        "repeat": 2,
+        "correct": 12,
+        "total": 13,
+        "rate": 0.923
+      },
+      {
+        "repeat": 3,
+        "correct": 12,
+        "total": 13,
+        "rate": 0.923
+      }
+    ]
+  },
+  "refusal_accuracy_on_refusal_questions": {
+    "mean_rate": 1.0,
+    "lowest_run": {
+      "repeat": 1,
+      "correct": 3,
+      "total": 3,
+      "rate": 1.0
+    },
+    "highest_run": {
+      "repeat": 1,
+      "correct": 3,
+      "total": 3,
+      "rate": 1.0
+    },
+    "passed_all_runs": {
+      "questions": 3,
+      "of": 3
+    },
+    "runs": [
+      {
+        "repeat": 1,
+        "correct": 3,
+        "total": 3,
+        "rate": 1.0
+      },
+      {
+        "repeat": 2,
+        "correct": 3,
+        "total": 3,
+        "rate": 1.0
+      },
+      {
+        "repeat": 3,
+        "correct": 3,
+        "total": 3,
+        "rate": 1.0
+      }
+    ]
+  },
+  "false_refusals_on_answerable_questions": {
+    "mean_count": 0.0,
+    "highest_run": {
+      "repeat": 1,
+      "count": 0,
+      "of": 13,
+      "ids": []
+    },
+    "questions_refused_in_any_run": [],
+    "runs": [
+      {
+        "repeat": 1,
+        "count": 0,
+        "of": 13,
+        "ids": []
+      },
+      {
+        "repeat": 2,
+        "count": 0,
+        "of": 13,
+        "ids": []
+      },
+      {
+        "repeat": 3,
+        "count": 0,
+        "of": 13,
+        "ids": []
+      }
+    ]
+  },
+  "usage_all_answers": {
+    "latency_s": {
+      "total": 482.0,
+      "mean": 10.0
+    },
+    "tokens": {
+      "input_tokens": 274,
+      "output_tokens": 31486,
+      "cache_read_input_tokens": 595237,
+      "cache_creation_input_tokens": 207292
+    },
+    "cost_usd": 1.3106,
+    "tool_calls": 111
+  }
+}
