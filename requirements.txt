@@ -2,4 +2,5 @@ duckdb>=1.1
 PyYAML>=6.0
 jsonschema>=4.21
 pandas>=2.2
+mcp[cli]>=2,<3
 pytest>=8.0

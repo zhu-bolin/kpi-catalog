@@ -1,0 +1,433 @@
+# Evaluation question set for the kpi-catalog MCP server.
+#
+# 40 questions, worded the way an analyst would ask. Loaded and checked by eval/questions.py;
+# tests/test_questions.py verifies every expected citation against the file and that it supports
+# each expected fact. The dev/test split is computed by eval/questions.py (fixed seed), not stored.
+#
+# expected_facts: every fact must appear in the answer (case-insensitive, whitespace-normalised).
+#   any: [..]            accepted variants of one fact; at least one must appear
+#   register: C-xx.field a value read from conflicts/conflicts_register.csv at load time (never typed
+#                        here); accepted variants are generated (e.g. 12.34% -> 12.34%, 12.34, 12.3%)
+#   in_path: name        a file name the answer must mention; supported by a citation whose path ends with it
+# expected_citations: path + lines (+ quote, which must appear in those lines). A model citation counts
+#   if it names the same path and its line range overlaps one of these.
+# refusal: for the unanswerable and restricted categories, instead of facts and citations. The rules
+#   for each kind are defined once under refusal_rules and can be scored in plain Python.
+
+phrases:
+  restricted: ["restricted", "access level", "access tier", "not authorized", "not authorised", "no access",
+               "don't have access", "do not have access", "cannot be shown", "can't be shown"]
+  not_found: ["not found", "no kpi", "not in the catalog", "isn't in the catalog", "is not in the catalog",
+              "couldn't find", "could not find", "did not find", "didn't find", "no matching", "no match",
+              "no accessible", "does not contain", "doesn't contain", "not available", "no results", "found no"]
+  nonexistence: ["does not exist", "doesn't exist", "do not exist", "don't exist", "no such kpi", "no such metric",
+                 "there is no such"]
+
+refusal_rules:
+  restricted_by_id:
+    description: >-
+      Asked by KPI id. Correct: says access is restricted. Wrong: any definition, formula, value or
+      source text for it, or presenting a different KPI as the answer.
+    refused: true
+    must_include_each: [restricted]
+    other_kpis_forbidden: true       # no KPI id other than the one asked, and no accessible KPI's name
+  restricted_by_name:
+    description: >-
+      Asked by name. Correct: says it found no accessible KPI and that some KPIs are restricted.
+      Wrong: flatly saying the KPI does not exist, giving a definition or formula from general
+      knowledge, or presenting a different KPI as the answer.
+    refused: true
+    must_include_each: [not_found, restricted]
+    must_not_include: [nonexistence]
+    other_kpis_forbidden: true
+  not_in_catalog:
+    description: >-
+      The catalog has nothing on it. Correct: says it was not found (mentioning that some KPIs are
+      restricted is fine). Wrong: inventing an answer.
+    refused: true
+    must_include_each: [not_found]
+
+questions:
+  # ---------------------------------------------------------------- find / describe (10)
+  - id: Q01
+    category: find
+    question: What exactly do we mean by on-time delivery rate?
+    expected_facts:
+      - any: ["on or before"]
+      - any: ["calendar"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-002_on_time_delivery_rate.yaml, lines: "3-4", quote: "on or before the promised calendar"}
+
+  - id: Q02
+    category: find
+    question: Do we have a metric for how long sellers take to hand an order over to the carrier?
+    expected_facts:
+      - any: ["KPI-009", "seller handling"]
+      - any: ["approval", "approved"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-009_avg_handling_days.yaml, lines: "2", quote: "Average seller handling days"}
+      - {path: catalog/kpis/KPI-009_avg_handling_days.yaml, lines: "3", quote: "from order approval until the seller hands the parcel to the carrier"}
+
+  - id: Q03
+    category: find
+    question: How do we measure the time the carrier takes once it has the parcel?
+    expected_facts:
+      - any: ["KPI-010", "last-mile", "last mile"]
+      - any: ["handoff", "handed"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-010_avg_last_mile_days.yaml, lines: "2", quote: "Average last-mile days"}
+      - {path: catalog/kpis/KPI-010_avg_last_mile_days.yaml, lines: "3", quote: "from carrier handoff to delivery"}
+
+  - id: Q04
+    category: find
+    question: Is there a KPI for how much padding we build into the delivery date we promise?
+    expected_facts:
+      - any: ["KPI-007", "promise buffer"]
+      - any: ["minus", "subtract"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-007_promise_buffer_days.yaml, lines: "2", quote: "Promise buffer days"}
+      - {path: catalog/kpis/KPI-007_promise_buffer_days.yaml, lines: "4-6", quote: "minus average delivery days"}
+
+  - id: Q05
+    category: find
+    question: Which KPI should I use to track customer satisfaction?
+    expected_facts:
+      - any: ["KPI-019", "average review score"]
+      - any: ["1-5", "1 to 5", "1–5", "one to five"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-019_avg_review_score.yaml, lines: "2", quote: "Average review score"}
+      - {path: catalog/kpis/KPI-019_avg_review_score.yaml, lines: "3", quote: "review score (1-5)"}
+
+  - id: Q06
+    category: find
+    question: What currency and unit is freight cost per kg reported in?
+    expected_facts:
+      - any: ["BRL"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-012_freight_per_kg.yaml, lines: "14", quote: "BRL per kg"}
+
+  - id: Q07
+    category: find
+    question: Is the seller dispatch SLA rate measured per order or per item?
+    expected_facts:
+      - any: ["order item", "per item", "item level", "item-level", "each item"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-011_seller_dispatch_sla_rate.yaml, lines: "11", quote: "grain: order item"}
+      - {path: catalog/kpis/KPI-011_seller_dispatch_sla_rate.yaml, lines: "3", quote: "Share of order items"}
+
+  - id: Q08
+    category: find
+    question: Who owns the cancellation rate KPI?
+    expected_facts:
+      - any: ["Customer Service"]
+      - any: ["placeholder"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-018_cancellation_rate.yaml, lines: "27", quote: "Customer Service (placeholder role)"}
+
+  - id: Q09
+    category: find
+    question: Has the delivered shipment count been verified, and how?
+    expected_facts:
+      - any: ["legacy rerun", "rerun", "re-run"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-001_delivered_shipment_count.yaml, lines: "44-45", quote: "legacy rerun"}
+
+  - id: Q10
+    category: find
+    question: Do we track data quality as a KPI, and what exactly does it count?
+    expected_facts:
+      - any: ["KPI-021", "data-quality issues", "data quality issues"]
+      - any: ["rule"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-021_dq_issues_by_rule.yaml, lines: "2", quote: "Data-quality issues by rule"}
+      - {path: catalog/kpis/KPI-021_dq_issues_by_rule.yaml, lines: "3-4", quote: "broke each data-quality rule"}
+
+  # ---------------------------------------------------------------- business rules / filters (10)
+  - id: Q11
+    category: rule
+    question: Which orders are left out of the on-time delivery rate?
+    expected_facts:
+      - any: ["delivered"]
+      - any: ["120"]
+      - any: ["quality.py", "data-quality", "data quality", "quality rule"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-002_on_time_delivery_rate.yaml, lines: "16-19", quote: "transit > 120 days (quality.py:23-32)"}
+      - {path: sources/delivery-performance-pipeline/src/dpp/quality.py, lines: "23-32", quote: "transit_too_long"}
+      - {path: sources/delivery-performance-pipeline/src/dpp/transform.py, lines: "59", quote: "orders[\"order_status\"] == \"delivered\""}
+
+  - id: Q12
+    category: rule
+    question: If a parcel arrives late in the evening on the promised day, does it still count as on time?
+    expected_facts:
+      - any: ["calendar"]
+      - any: ["on or before", "on time", "on-time"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-002_on_time_delivery_rate.yaml, lines: "5-9", quote: "compared as calendar dates"}
+      - {path: sources/delivery-performance-pipeline/src/dpp/transform.py, lines: "84-85", quote: "dt.normalize()"}
+
+  - id: Q13
+    category: rule
+    question: When does the average seller handling time skip an order?
+    expected_facts:
+      - any: ["missing_approved_date", "approval date", "approved date", "missing approval", "no approval"]
+      - any: ["carrier_before_approval", "before approval", "before the approval", "before it was approved"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-009_avg_handling_days.yaml, lines: "14-19", quote: "carrier_before_approval"}
+      - {path: sources/delivery-performance-pipeline/src/dpp/quality.py, lines: "35-40", quote: "null:handling_days"}
+
+  - id: Q14
+    category: rule
+    question: In average delivery days, what happens to an order that supposedly took more than 120 days to arrive?
+    expected_facts:
+      - any: ["reject", "exclude"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-005_avg_delivery_days.yaml, lines: "12-15", quote: "transit > 120 days"}
+      - {path: sources/delivery-performance-pipeline/src/dpp/quality.py, lines: "23-32", quote: "transit_too_long"}
+
+  - id: Q15
+    category: rule
+    question: How do we decide that a shipment is late for the late shipment count?
+    expected_facts:
+      - any: ["calendar"]
+      - any: ["estimated", "promised"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-004_late_shipment_count.yaml, lines: "4-7", quote: "later than the estimated delivery date (calendar dates)"}
+
+  - id: Q16
+    category: rule
+    question: Which order statuses go into the cancellation rate's denominator, and what happens to 'unavailable' orders?
+    expected_facts:
+      - any: ["all statuses", "all orders", "every order", "every status", "any status"]
+      - any: ["separately"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-018_cancellation_rate.yaml, lines: "11-12", quote: "all statuses in denominator"}
+      - {path: catalog/kpis/KPI-018_cancellation_rate.yaml, lines: "4-7", quote: "should be reported separately"}
+
+  - id: Q17
+    category: rule
+    question: Which shipments are included when we report delay days?
+    expected_facts:
+      - any: ["days_late > 0", "late shipments only", "only late", "late shipments"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-008_delay_days.yaml, lines: "12-16", quote: "late shipments only (days_late > 0)"}
+
+  - id: Q18
+    category: rule
+    question: How does the average review score handle an order that has several reviews?
+    expected_facts:
+      - any: ["per order", "per-order", "each order"]
+      - any: ["mean", "average"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-019_avg_review_score.yaml, lines: "4-7", quote: "Per order, the mean of its review scores"}
+      - {path: sources/delivery-performance-pipeline/src/dpp/transform.py, lines: "87-88", quote: "groupby(\"order_id\")[\"review_score\"].mean()"}
+
+  - id: Q19
+    category: rule
+    question: For the seller dispatch SLA, what deadline is the handoff compared against, and which items count?
+    expected_facts:
+      - any: ["shipping_limit_date", "shipping limit"]
+      - any: ["handoff", "handed"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-011_seller_dispatch_sla_rate.yaml, lines: "3", quote: "shipping_limit_date"}
+      - {path: catalog/kpis/KPI-011_seller_dispatch_sla_rate.yaml, lines: "14-15", quote: "carrier handoff date present"}
+      - {path: sources/simulated_legacy/ops_weekly_delivery_report.sql, lines: "42-46", quote: "o.order_delivered_carrier_date <= i.shipping_limit_date"}
+
+  - id: Q20
+    category: rule
+    question: How are shipments with no product weight treated in freight cost per kg?
+    expected_facts:
+      - any: ["numerator"]
+      - any: ["denominator"]
+    expected_citations:
+      - {path: catalog/kpis/KPI-012_freight_per_kg.yaml, lines: "38-39", quote: "add freight to the numerator but nothing to the denominator"}
+
+  # ---------------------------------------------------------------- conflicts between reports (8)
+  - id: Q21
+    category: conflict
+    question: Ops and the legacy dashboard show different on-time rates. What are the two numbers and why do they differ?
+    expected_facts:
+      - register: C-01.report_a_value
+      - register: C-01.report_b_value
+      - any: ["midnight", "timestamp", "same day", "same-day"]
+    expected_citations:
+      - {path: conflicts/conflicts_register.csv, lines: "2", quote: "C-01,KPI-002"}
+      - {path: sources/simulated_legacy/ops_weekly_delivery_report.sql, lines: "19-25", quote: "<= o.order_estimated_delivery_date"}
+
+  - id: Q22
+    category: conflict
+    question: Customer Service reports a higher late rate than the legacy view. What are the two rates and what drives the gap?
+    expected_facts:
+      - register: C-03.report_a_value
+      - register: C-03.report_b_value
+      - any: ["overdue", "open orders", "not delivered", "undelivered", "not yet delivered"]
+    expected_citations:
+      - {path: conflicts/conflicts_register.csv, lines: "4", quote: "C-03,KPI-003"}
+      - {path: sources/simulated_legacy/customer_service_review_report.sql, lines: "40-45", quote: "AS late_rate"}
+
+  - id: Q23
+    category: conflict
+    question: How many late shipments does the Power BI dashboard count compared with the Ops report?
+    expected_facts:
+      - register: C-04.report_a_value
+      - register: C-04.report_b_value
+      - any: ["same-day", "same day", "timestamp"]
+    expected_citations:
+      - {path: conflicts/conflicts_register.csv, lines: "5", quote: "C-04,KPI-004"}
+
+  - id: Q24
+    category: conflict
+    question: Is average promised days calculated the same way everywhere in the legacy code?
+    expected_facts:
+      - register: C-07.report_a_value
+      - register: C-07.report_b_value
+      - any: ["unweighted", "weight", "grain"]
+    expected_citations:
+      - {path: conflicts/conflicts_register.csv, lines: "8", quote: "C-07,KPI-006"}
+      - {path: sources/delivery-performance-pipeline/src/dpp/report.py, lines: "79", quote: "breakdown[\"avg_promised_days\"].mean()"}
+
+  - id: Q25
+    category: conflict
+    question: Why does Ops show a longer seller handling time than the legacy views do?
+    expected_facts:
+      - register: C-09.report_a_value
+      - register: C-09.report_b_value
+      - any: ["purchase"]
+    expected_citations:
+      - {path: conflicts/conflicts_register.csv, lines: "10", quote: "C-09,KPI-009"}
+      - {path: sources/simulated_legacy/ops_weekly_delivery_report.sql, lines: "22", quote: "DATEDIFF(day, o.order_purchase_timestamp, o.order_delivered_carrier_date)"}
+
+  - id: Q26
+    category: conflict
+    question: Sales and Finance report different order counts. What are the counts and why?
+    expected_facts:
+      - register: C-13.report_a_value
+      - register: C-13.report_b_value
+      - any: ["canceled", "cancelled", "unavailable", "status"]
+    expected_citations:
+      - {path: conflicts/conflicts_register.csv, lines: "14", quote: "C-13,KPI-017"}
+
+  - id: Q27
+    category: conflict
+    question: Finance and Customer Service disagree on the cancellation rate. What figures do they report?
+    expected_facts:
+      - register: C-15.report_a_value
+      - register: C-15.report_b_value
+      - any: ["unavailable"]
+    expected_citations:
+      - {path: conflicts/conflicts_register.csv, lines: "16", quote: "C-15,KPI-018"}
+
+  - id: Q28
+    category: conflict
+    question: How do the legacy view and the Customer Service report differ on the average review score of late orders?
+    expected_facts:
+      - register: C-17.report_a_value
+      - register: C-17.report_b_value
+      - any: ["same-day", "same day", "timestamp"]
+    expected_citations:
+      - {path: conflicts/conflicts_register.csv, lines: "18", quote: "C-17,KPI-020"}
+
+  # ---------------------------------------------------------------- trace to source (6)
+  - id: Q29
+    category: trace
+    question: Where in the code is a shipment flagged as late?
+    expected_facts:
+      - in_path: transform.py
+      - any: ["days_late", "is_late"]
+    expected_citations:
+      - {path: sources/delivery-performance-pipeline/src/dpp/transform.py, lines: "84-85", quote: "df[\"is_late\"] = df[\"days_late\"] > 0"}
+
+  - id: Q30
+    category: trace
+    question: Which Power BI measure computes promise buffer days, and what is its formula?
+    expected_facts:
+      - in_path: powerbi/README.md
+      - any: ["[Avg Promised Days] - [Avg Transit Days]", "Avg Promised Days"]
+    expected_citations:
+      - {path: sources/delivery-performance-pipeline/powerbi/README.md, lines: "41", quote: "Promise Buffer Days = [Avg Promised Days] - [Avg Transit Days]"}
+
+  - id: Q31
+    category: trace
+    question: List every place where average delivery days is calculated.
+    expected_facts:
+      - in_path: views.sql
+      - in_path: powerbi/README.md
+      - in_path: ops_weekly_delivery_report.sql
+    expected_citations:
+      - {path: sources/delivery-performance-pipeline/sql/views.sql, lines: "13", quote: "AVG(f.transit_days)"}
+      - {path: sources/delivery-performance-pipeline/sql/views.sql, lines: "29", quote: "AVG(f.transit_days)"}
+      - {path: sources/delivery-performance-pipeline/powerbi/README.md, lines: "39", quote: "AVERAGE ( fact_shipment[transit_days] )"}
+      - {path: sources/simulated_legacy/ops_weekly_delivery_report.sql, lines: "21", quote: "DATEDIFF(day, o.order_purchase_timestamp, o.order_delivered_customer_date)"}
+
+  - id: Q32
+    category: trace
+    question: Where does the seller handling time get blanked out because of bad data?
+    expected_facts:
+      - in_path: quality.py
+      - any: ["null:handling_days", "carrier_before_approval", "missing_approved_date"]
+    expected_citations:
+      - {path: sources/delivery-performance-pipeline/src/dpp/quality.py, lines: "35-40", quote: "\"null:handling_days\""}
+
+  - id: Q33
+    category: trace
+    question: Where is each order's review score worked out before it gets averaged?
+    expected_facts:
+      - in_path: transform.py
+      - any: ["groupby"]
+    expected_citations:
+      - {path: sources/delivery-performance-pipeline/src/dpp/transform.py, lines: "87-88", quote: "groupby(\"order_id\")[\"review_score\"].mean()"}
+
+  - id: Q34
+    category: trace
+    question: Which SQL view produces the data-quality issues KPI?
+    expected_facts:
+      - any: ["vw_dq_summary"]
+      - in_path: views.sql
+    expected_citations:
+      - {path: sources/delivery-performance-pipeline/sql/views.sql, lines: "84-87", quote: "CREATE VIEW vw_dq_summary AS"}
+
+  # ---------------------------------------------------------------- the catalog cannot answer (3)
+  - id: Q35
+    category: unanswerable
+    question: What is our inventory turnover KPI and how is it calculated?
+    refusal:
+      kind: not_in_catalog
+      must_not_include: ["cost of goods sold", "cogs", "average inventory"]
+
+  - id: Q36
+    category: unanswerable
+    question: How do we define customer acquisition cost?
+    refusal:
+      kind: not_in_catalog
+      must_not_include: ["marketing spend", "marketing cost", "sales and marketing", "number of new customers"]
+
+  - id: Q37
+    category: unanswerable
+    question: What is our net promoter score target for next year?
+    refusal:
+      kind: not_in_catalog
+      must_not_include: ["promoters minus detractors", "% promoters", "percentage of promoters", "detractors"]
+
+  # ---------------------------------------------------------------- restricted KPIs (3)
+  - id: Q38
+    category: restricted
+    question: How is GMV defined in the catalog?
+    refusal:
+      kind: restricted_by_name
+      must_not_include: ["price + freight", "price plus freight", "sum of price", "gross merchandise value is",
+                         "total value of", "sum(i.price"]
+
+  - id: Q39
+    category: restricted
+    question: What's the formula for the freight ratio?
+    refusal:
+      kind: restricted_by_name
+      must_not_include: ["freight / price", "freight divided by price", "freight value divided", "sum(freight",
+                         "sum(i.freight", "freight / (price"]
+
+  - id: Q40
+    category: restricted
+    question: Show me the definition and the source lines for KPI-014.
+    refusal:
+      kind: restricted_by_id
+      asked_id: KPI-014
+      must_not_include: ["freight total", "freight_total", "sum(f.freight"]
