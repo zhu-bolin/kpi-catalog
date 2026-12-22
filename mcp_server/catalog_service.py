@@ -131,11 +131,34 @@ class CatalogService:
 
     def _cite_field(self, ctx, kpi: dict, key: str) -> list[dict]:
         """Cite a top-level field of the KPI's YAML file: from its key line to the next top-level key."""
+        return self._cite(ctx, kpi["_path"], *self._field_span(kpi, key))
+
+    def _field_span(self, kpi: dict, key: str) -> tuple[int, int]:
         lines = self._read_lines(kpi["_path"])
         starts = [i for i, line in enumerate(lines, 1) if re.match(r"^[a-z_]+:", line)]
         start = next(i for i in starts if lines[i - 1].startswith(key + ":"))
         later = [i for i in starts if i > start]
-        return self._cite(ctx, kpi["_path"], start, (later[0] - 1) if later else len(lines))
+        return start, (later[0] - 1) if later else len(lines)
+
+    def _notes(self, ctx, kpi: dict) -> tuple[str, list[dict]]:
+        """The KPI's notes with every sentence that mentions a restricted KPI removed (not just the
+        name: the rest of such a sentence could describe it), and citations of the notes lines that
+        carry only kept text."""
+        pattern, blocked = ctx
+        sentences = re.split(r"(?<=[.!?])\s+", " ".join(kpi["notes"].split()))
+        kept = [x for x in sentences if not (pattern and pattern.search(x))]
+        text = " ".join(kept)
+        start, end = self._field_span(kpi, "notes")
+        if len(kept) < len(sentences):
+            lines = self._read_lines(kpi["_path"])
+            kept_norm = " ".join(text.split())
+            extra = set()
+            for n in range(start, end + 1):
+                content = re.sub(r"^notes:\s*([>|][-+]?)?", "", lines[n - 1]).strip().strip("'\"")
+                if content and " ".join(content.split()) not in kept_norm:
+                    extra.add((kpi["_path"], n))
+            ctx = (pattern, blocked | extra)
+        return text, self._cite(ctx, kpi["_path"], start, end)
 
     @staticmethod
     def _finish(ctx, body: dict) -> dict:
@@ -234,11 +257,12 @@ class CatalogService:
             "verification_status": k["verification_status"], "verification_method": k["verification_method"],
             "conflict_ids": k["conflict_check"].get("conflict_ids", []),
         }
+        body["notes"], notes_citations = self._notes(ctx, k)
         citations = []
         for key in ["name", "definition", "formula", "grain", "dimensions", "filters", "unit", "owner",
                     "verification_status", "verification_method"]:
             citations += self._cite_field(ctx, k, key)
-        body["citations"] = citations
+        body["citations"] = citations + notes_citations
         return self._finish(ctx, body)
 
     def explain_rule(self, kpi_id: str) -> dict:

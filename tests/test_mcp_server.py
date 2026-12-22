@@ -98,9 +98,20 @@ async def test_get_kpi_returns_the_catalog_entry_with_citations(client):
     for f in ["grain", "dimensions", "filters", "unit", "owner", "verification_method"]:
         assert r[f] == d[f], f
     assert r["formula"]["words"] == d["formula"]["words"]
+    assert r["notes"] == " ".join(d["notes"].split())
     cited = "\n".join(c["text"] for c in r["citations"])
-    assert "definition:" in cited and "verification_method:" in cited
+    assert "definition:" in cited and "verification_method:" in cited and "notes:" in cited
     assert_citations_match_files(r)
+
+
+async def test_get_kpi_returns_notes_with_their_citation(client):
+    r = await call(client, "get_kpi", {"kpi_id": "KPI-012"})
+    assert "nothing to the denominator" in r["notes"]
+    notes_cites = [c for c in r["citations"] if c["text"].startswith("notes:")]
+    assert len(notes_cites) == 1 and "nothing to the denominator" in notes_cites[0]["text"]
+    for kpi_id in ALLOWED:
+        r = await call(client, "get_kpi", {"kpi_id": kpi_id})
+        assert r["notes"] == " ".join(DOCS[kpi_id]["notes"].split()), kpi_id
 
 
 async def test_get_kpi_accepts_lowercase_id(client):
@@ -220,6 +231,38 @@ async def test_no_tool_leaks_restricted_details_and_every_citation_matches_its_f
         text = json.dumps(r, ensure_ascii=False).lower()
         for s in leaks:
             assert s.lower() not in text, f"{tool}({arg}) leaks {s!r}"
+
+
+def test_notes_that_mention_a_restricted_kpi_lose_the_whole_sentence_and_its_lines(tmp_path):
+    """Plant a sentence about GMV in KPI-012's notes, in a copy of the repo, spread over two lines.
+    The sentence (not just the name) must go from the notes, and both lines from the citation."""
+    import shutil
+    from mcp_server.catalog_service import CatalogService
+    for d in ["catalog", "conflicts", "sources"]:
+        shutil.copytree(ROOT / d, tmp_path / d)
+    path = tmp_path / "catalog" / "kpis" / "KPI-012_freight_per_kg.yaml"
+    text = path.read_text(encoding="utf-8")
+    start = text.index("\nnotes:") + 1
+    end = text.find("\n", text.index("intended.", start))
+    planted = ("notes: Shipments with no product weight still add freight to the numerator but nothing to the denominator.\n"
+               "  Unlike GMV (KPI-015), which sums price plus\n"
+               "  freight per order, this one has a kg denominator. Both implementations agree.")
+    path.write_text(text[:start] + planted + (text[end:] if end != -1 else "\n"), encoding="utf-8")
+
+    r = CatalogService(root=tmp_path).get_kpi("KPI-012")
+    assert r["status"] == "ok"
+    assert r["notes"] == ("Shipments with no product weight still add freight to the numerator but nothing to "
+                          "the denominator. Both implementations agree.")
+    dump = json.dumps(r).lower()
+    for s in ["gmv", "kpi-015", "price plus", "per order", "gross merchandise"]:
+        assert s not in dump, s
+    lines = path.read_text(encoding="utf-8").splitlines()
+    notes_line = next(i for i, ln in enumerate(lines, 1) if ln.startswith("notes:"))
+    notes_cites = [c for c in r["citations"] if c["lines"].split("-")[0] == str(notes_line)]
+    assert [c["lines"] for c in notes_cites] == [str(notes_line)]
+    for c in r["citations"]:
+        a, _, b = c["lines"].partition("-")
+        assert c["text"] == "\n".join(lines[int(a) - 1:int(b or a)]) if c["path"] == "catalog/kpis/KPI-012_freight_per_kg.yaml" else True
 
 
 NOTE = "Some KPIs are restricted at the current access level and are never shown in search results."

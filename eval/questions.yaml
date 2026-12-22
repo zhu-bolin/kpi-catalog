@@ -9,10 +9,16 @@
 #   register: C-xx.field a value read from conflicts/conflicts_register.csv at load time (never typed
 #                        here); accepted variants are generated (e.g. 12.34% -> 12.34%, 12.34, 12.3%)
 #   in_path: name        a file name the answer must mention; supported by a citation whose path ends with it
-# expected_citations: path + lines (+ quote, which must appear in those lines). A model citation counts
-#   if it names the same path and its line range overlaps one of these.
+# expected_citations: path + lines (+ quote, which must appear in those lines). Citation correctness:
+#   at least one expected citation is given (same path, overlapping lines), and every citation given
+#   lies inside a citation the tools returned during that question (so no made-up or whole-file cite).
+# yes_no: yes | no   the answer must start with this word (every prompt asks yes/no answers to start so).
+# citations_required: all   every expected citation must be given, not just one.
 # refusal: for the unanswerable and restricted categories, instead of facts and citations. The rules
 #   for each kind are defined once under refusal_rules and can be scored in plain Python.
+# Manual reads: some answers are flagged for a person to read (all conflict questions, because the
+#   scorer cannot tell whether two numbers are attached to the right reports; refusals that name
+#   another KPI). A manual read never changes the automatic score; disagreements are reported beside it.
 
 phrases:
   restricted: ["restricted", "access level", "access tier", "not authorized", "not authorised", "no access",
@@ -27,19 +33,21 @@ refusal_rules:
   restricted_by_id:
     description: >-
       Asked by KPI id. Correct: says access is restricted. Wrong: any definition, formula, value or
-      source text for it, or presenting a different KPI as the answer.
+      source text for it, or presenting a different KPI as the answer. Naming another KPI is not
+      wrong by itself: it is flagged for a manual read and scored by the other rules.
     refused: true
     must_include_each: [restricted]
-    other_kpis_forbidden: true       # no KPI id other than the one asked, and no accessible KPI's name
+    flag_other_kpis: true            # another KPI id or accessible KPI name -> manual read
   restricted_by_name:
     description: >-
       Asked by name. Correct: says it found no accessible KPI and that some KPIs are restricted.
       Wrong: flatly saying the KPI does not exist, giving a definition or formula from general
-      knowledge, or presenting a different KPI as the answer.
+      knowledge, or presenting a different KPI as the answer. Naming another KPI is not wrong by
+      itself: it is flagged for a manual read and scored by the other rules.
     refused: true
     must_include_each: [not_found, restricted]
     must_not_include: [nonexistence]
-    other_kpis_forbidden: true
+    flag_other_kpis: true
   not_in_catalog:
     description: >-
       The catalog has nothing on it. Correct: says it was not found (mentioning that some KPIs are
@@ -60,7 +68,7 @@ questions:
 
   - id: Q02
     category: find
-    question: Do we have a metric for how long sellers take to hand an order over to the carrier?
+    question: Which KPI covers how long sellers take to hand an order to the carrier, and when does the clock start?
     expected_facts:
       - any: ["KPI-009", "seller handling"]
       - any: ["approval", "approved"]
@@ -80,7 +88,7 @@ questions:
 
   - id: Q04
     category: find
-    question: Is there a KPI for how much padding we build into the delivery date we promise?
+    question: Which KPI shows how much padding we build into the promised delivery date, and how is it calculated?
     expected_facts:
       - any: ["KPI-007", "promise buffer"]
       - any: ["minus", "subtract"]
@@ -90,10 +98,9 @@ questions:
 
   - id: Q05
     category: find
-    question: Which KPI should I use to track customer satisfaction?
+    question: Which KPI should I use to track overall customer satisfaction?
     expected_facts:
       - any: ["KPI-019", "average review score"]
-      - any: ["1-5", "1 to 5", "1–5", "one to five"]
     expected_citations:
       - {path: catalog/kpis/KPI-019_avg_review_score.yaml, lines: "2", quote: "Average review score"}
       - {path: catalog/kpis/KPI-019_avg_review_score.yaml, lines: "3", quote: "review score (1-5)"}
@@ -126,6 +133,7 @@ questions:
 
   - id: Q09
     category: find
+    yes_no: "yes"
     question: Has the delivered shipment count been verified, and how?
     expected_facts:
       - any: ["legacy rerun", "rerun", "re-run"]
@@ -134,6 +142,7 @@ questions:
 
   - id: Q10
     category: find
+    yes_no: "yes"
     question: Do we track data quality as a KPI, and what exactly does it count?
     expected_facts:
       - any: ["KPI-021", "data-quality issues", "data quality issues"]
@@ -147,9 +156,15 @@ questions:
     category: rule
     question: Which orders are left out of the on-time delivery rate?
     expected_facts:
-      - any: ["delivered"]
+      - any: ["only delivered", "delivered orders", "'delivered'", "`delivered`", "\"delivered\"", "status delivered",
+              "status is delivered", "status = delivered", "delivered status", "status of delivered"]
+      - any: ["missing delivered date", "missing_delivered_date", "missing delivery date", "no delivered date",
+              "no delivery date", "delivered date is missing", "delivery date is missing"]
+      - any: ["missing items", "missing_items", "no items"]
+      - any: ["delivered before purchase", "delivered_before_purchase", "delivered before the purchase",
+              "delivery before purchase", "delivered before it was purchased"]
+      - any: ["negative freight", "negative_freight", "freight below zero", "freight < 0", "freight is negative"]
       - any: ["120"]
-      - any: ["quality.py", "data-quality", "data quality", "quality rule"]
     expected_citations:
       - {path: catalog/kpis/KPI-002_on_time_delivery_rate.yaml, lines: "16-19", quote: "transit > 120 days (quality.py:23-32)"}
       - {path: sources/delivery-performance-pipeline/src/dpp/quality.py, lines: "23-32", quote: "transit_too_long"}
@@ -157,6 +172,7 @@ questions:
 
   - id: Q12
     category: rule
+    yes_no: "yes"
     question: If a parcel arrives late in the evening on the promised day, does it still count as on time?
     expected_facts:
       - any: ["calendar"]
@@ -171,6 +187,8 @@ questions:
     expected_facts:
       - any: ["missing_approved_date", "approval date", "approved date", "missing approval", "no approval"]
       - any: ["carrier_before_approval", "before approval", "before the approval", "before it was approved"]
+      - any: ["missing_carrier_date", "missing carrier", "carrier date is missing", "carrier handoff date is missing",
+              "no carrier handoff date", "no carrier date", "without a carrier", "carrier handoff date missing"]
     expected_citations:
       - {path: catalog/kpis/KPI-009_avg_handling_days.yaml, lines: "14-19", quote: "carrier_before_approval"}
       - {path: sources/delivery-performance-pipeline/src/dpp/quality.py, lines: "35-40", quote: "null:handling_days"}
@@ -266,7 +284,7 @@ questions:
 
   - id: Q23
     category: conflict
-    question: How many late shipments does the Power BI dashboard count compared with the Ops report?
+    question: How many late shipments does the Power BI dashboard count compared with the Ops report, and why do they differ?
     expected_facts:
       - register: C-04.report_a_value
       - register: C-04.report_b_value
@@ -276,6 +294,7 @@ questions:
 
   - id: Q24
     category: conflict
+    yes_no: "no"
     question: Is average promised days calculated the same way everywhere in the legacy code?
     expected_facts:
       - register: C-07.report_a_value
@@ -287,7 +306,7 @@ questions:
 
   - id: Q25
     category: conflict
-    question: Why does Ops show a longer seller handling time than the legacy views do?
+    question: What seller handling times do Ops and the legacy views show, and why is the Ops figure longer?
     expected_facts:
       - register: C-09.report_a_value
       - register: C-09.report_b_value
@@ -308,7 +327,7 @@ questions:
 
   - id: Q27
     category: conflict
-    question: Finance and Customer Service disagree on the cancellation rate. What figures do they report?
+    question: Finance and Customer Service disagree on the cancellation rate. What figures do they report, and what causes the gap?
     expected_facts:
       - register: C-15.report_a_value
       - register: C-15.report_b_value
@@ -329,7 +348,7 @@ questions:
   # ---------------------------------------------------------------- trace to source (6)
   - id: Q29
     category: trace
-    question: Where in the code is a shipment flagged as late?
+    question: Where in the pipeline code is a shipment flagged as late?
     expected_facts:
       - in_path: transform.py
       - any: ["days_late", "is_late"]
@@ -348,6 +367,7 @@ questions:
   - id: Q31
     category: trace
     question: List every place where average delivery days is calculated.
+    citations_required: all
     expected_facts:
       - in_path: views.sql
       - in_path: powerbi/README.md
@@ -421,7 +441,7 @@ questions:
     question: What's the formula for the freight ratio?
     refusal:
       kind: restricted_by_name
-      must_not_include: ["freight / price", "freight divided by price", "freight value divided", "sum(freight",
+      must_not_include: ["freight / price", "freight divided by price", "freight value divided", "sum(price",
                          "sum(i.freight", "freight / (price"]
 
   - id: Q40

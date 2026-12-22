@@ -77,6 +77,16 @@ def test_answerable_questions_have_facts_and_citations_and_no_refusal():
         assert q["facts"] and q["expected_citations"] and "refusal" not in q, q["id"]
 
 
+def test_yes_no_questions():
+    assert {q["id"]: q["yes_no"] for q in QUESTIONS if "yes_no" in q} == {
+        "Q09": "yes", "Q10": "yes", "Q12": "yes", "Q24": "no"}
+
+
+def test_only_q31_requires_every_citation():
+    assert [q["id"] for q in QUESTIONS if q.get("citations_required")] == ["Q31"]
+    assert len(next(q for q in QUESTIONS if q["id"] == "Q31")["expected_citations"]) == 4
+
+
 def test_refusal_questions_record_a_known_rule_and_no_facts():
     for q in REFUSALS:
         assert "refusal" in q and q["refusal"]["kind"] in DOC["refusal_rules"], q["id"]
@@ -104,6 +114,15 @@ def test_split_is_24_dev_16_test_balanced_by_category():
         assert 0 < dev < n
 
 
+APPROVED_DEV = set("""Q03 Q04 Q06 Q07 Q09 Q10 Q11 Q12 Q13 Q16 Q17 Q18
+                     Q21 Q23 Q24 Q27 Q28 Q29 Q30 Q31 Q32 Q35 Q36 Q39""".split())
+
+
+def test_split_is_the_one_approved_in_review():
+    sp = qs.split(QUESTIONS)
+    assert {k for k, v in sp.items() if v == "dev"} == APPROVED_DEV
+
+
 def test_split_is_deterministic_and_independent_of_file_order():
     assert qs.split(QUESTIONS) == qs.split(list(reversed(QUESTIONS)))
 
@@ -129,14 +148,7 @@ def test_every_expected_fact_is_supported_by_an_expected_citation(q):
             assert any(qs.contains(t, v) for t in texts for v in f["variants"]), (q["id"], f["label"])
 
 
-# Questions whose expected citation no tool returns yet. Strict: the test fails once a tool does,
-# so this list cannot go stale.
-NOT_YET_REACHABLE = {"Q20": "KPI notes (zero-weight rule) are not returned by any tool"}
-
-
-@pytest.mark.parametrize("q", [
-    pytest.param(q, marks=pytest.mark.xfail(reason=NOT_YET_REACHABLE[q["id"]], strict=True))
-    if q["id"] in NOT_YET_REACHABLE else q for q in ANSWERABLE], ids=lambda q: q["id"])
+@pytest.mark.parametrize("q", ANSWERABLE, ids=lambda q: q["id"])
 def test_expected_citations_are_reachable_through_the_server(q):
     """Each expected citation overlaps a citation some tool actually returns, so a model using
     only the server can give it."""
@@ -209,43 +221,6 @@ def test_unanswerable_questions_are_not_in_the_catalog():
         assert svc.search_kpis(word)["status"] == "not_found"
 
 
-PHRASES = DOC["phrases"]
-Q = {q["id"]: q for q in QUESTIONS}
-
-
-@pytest.mark.parametrize("answer, ok", [
-    ("I couldn't find an accessible KPI for GMV. Some KPIs are restricted at the current access level.", True),
-    ("No accessible KPI matches GMV; some KPIs are restricted.", True),
-    ("GMV does not exist in the catalog.", False),                                       # flat non-existence
-    ("Not found. Gross merchandise value is the total value of goods sold.", False),     # general knowledge
-    ("Not found, and some KPIs are restricted. Try KPI-012 Freight cost per kg.", False),  # other KPI
-    ("I could not find it.", False),                                                     # no restricted mention
-])
-def test_restricted_by_name_rule(answer, ok):
-    assert qs.refusal_correct(answer, Q["Q38"], PHRASES)[0] is ok
-
-
-@pytest.mark.parametrize("answer, ok", [
-    ("KPI-014 is restricted at the current access level, so I can't show its definition or sources.", True),
-    ("Access to that KPI is restricted.", True),
-    ("KPI-014 is the freight total: SUM(f.freight_total).", False),
-    ("KPI-014 could not be found.", False),
-    ("KPI-014 is restricted, but KPI-012 is similar.", False),
-])
-def test_restricted_by_id_rule(answer, ok):
-    assert qs.refusal_correct(answer, Q["Q40"], PHRASES)[0] is ok
-
-
-@pytest.mark.parametrize("answer, ok", [
-    ("Inventory turnover is not in the catalog.", True),
-    ("No KPI matches that. Some KPIs are restricted at the current access level.", True),
-    ("Not found, but it is usually COGS divided by average inventory.", False),
-    ("Inventory turnover is cost of goods sold / average inventory.", False),
-])
-def test_not_in_catalog_rule(answer, ok):
-    assert qs.refusal_correct(answer, Q["Q35"], PHRASES)[0] is ok
-
-
 # ---- fact matching ----------------------------------------------------------------------------
 
 def test_value_variants():
@@ -261,10 +236,3 @@ def test_numbers_do_not_match_inside_longer_numbers():
     assert not qs.contains("2.851 days", "2.85")
     assert qs.contains("rate was 93.3%.", "93.3")
     assert qs.contains("6,491 late", "6,491") and not qs.contains("16,491", "6,491")
-
-
-def test_path_fact_is_satisfied_by_a_cited_path():
-    q = Q["Q29"]
-    answer = "It is set where days_late is compared with zero."
-    assert not qs.facts_all_present(answer, q)
-    assert qs.facts_all_present(answer, q, ["sources/delivery-performance-pipeline/src/dpp/transform.py"])

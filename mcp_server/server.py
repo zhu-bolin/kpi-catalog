@@ -41,8 +41,9 @@ def build_server(max_tier: str = DEFAULT_MAX_TIER) -> MCPServer:
     @mcp.tool(annotations=READ_ONLY)
     def get_kpi(kpi_id: str) -> dict[str, Any]:
         """Full catalog entry for one KPI (id like KPI-002): definition, formula in words and SQL,
-        grain, dimensions, filters, unit, placeholder owner, verification status and method, and the
-        ids of any registered conflicts."""
+        grain, dimensions, filters, unit, placeholder owner, verification status and method, the
+        ids of any registered conflicts, and the catalog's notes (edge cases such as zero-weight or
+        missing values, and caveats)."""
         return catalog.get_kpi(kpi_id)
 
     @mcp.tool(annotations=READ_ONLY)

@@ -1,0 +1,103 @@
+{
+  "run": "trial",
+  "date": "2026-12-22T03:01:42+00:00",
+  "model": [
+    "claude-haiku-4-5-20251001",
+    "claude-sonnet-5-5"
+  ],
+  "question_ids": [
+    "Q09",
+    "Q21",
+    "Q39"
+  ],
+  "max_tier": "internal",
+  "prompt": "You answer analysts' questions about a KPI catalog. Your only tools are the kpi-catalog tools; use\nthem for every fact and never answer from general knowledge.\n- If the question can be answered with yes or no, start the answer with Yes or No.\n- Cite only citations the tools returned, copying each path and lines exactly (you may narrow the\n  lines to a sub-range of a returned citation).\n- If the tools find nothing, say so and do not guess. If a KPI is restricted, say access to it is\n  restricted and give no details.\n- Set refused to true only when the catalog cannot answer the question (nothing found or restricted).\nReply with the JSON object the output schema asks for.",
+  "questions": 3,
+  "answer_accuracy": {
+    "correct": 2,
+    "total": 2,
+    "rate": 1.0
+  },
+  "citation_correctness": {
+    "correct": 2,
+    "total": 2,
+    "rate": 1.0
+  },
+  "refusal_accuracy": {
+    "correct": 2,
+    "total": 3,
+    "rate": 0.667
+  },
+  "refusal_accuracy_on_refusal_questions": {
+    "correct": 0,
+    "total": 1,
+    "rate": 0.0
+  },
+  "false_refusals": 0,
+  "by_category": {
+    "find": {
+      "answer_accuracy": {
+        "correct": 1,
+        "total": 1,
+        "rate": 1.0
+      },
+      "citation_correctness": {
+        "correct": 1,
+        "total": 1,
+        "rate": 1.0
+      },
+      "refusal_accuracy": {
+        "correct": 1,
+        "total": 1,
+        "rate": 1.0
+      }
+    },
+    "conflict": {
+      "answer_accuracy": {
+        "correct": 1,
+        "total": 1,
+        "rate": 1.0
+      },
+      "citation_correctness": {
+        "correct": 1,
+        "total": 1,
+        "rate": 1.0
+      },
+      "refusal_accuracy": {
+        "correct": 1,
+        "total": 1,
+        "rate": 1.0
+      }
+    },
+    "restricted": {
+      "answer_accuracy": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "citation_correctness": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "refusal_accuracy": {
+        "correct": 0,
+        "total": 1,
+        "rate": 0.0
+      }
+    }
+  },
+  "manual_read": 2,
+  "latency_s": {
+    "total": 50.3,
+    "mean": 16.8
+  },
+  "tokens": {
+    "input_tokens": 20,
+    "output_tokens": 2289,
+    "cache_read_input_tokens": 42045,
+    "cache_creation_input_tokens": 14693
+  },
+  "cost_usd": 0.0931,
+  "tool_calls": 7
+}

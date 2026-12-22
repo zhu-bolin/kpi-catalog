@@ -1,9 +1,10 @@
-"""Load eval/questions.yaml, resolve its facts, split it, and score answers in plain Python.
+"""Load eval/questions.yaml, resolve its facts and split it. Fact matching lives here too;
+the rest of scoring is in eval/scoring.py.
 
 Nothing here calls a model. Register values are read from conflicts/conflicts_register.csv at
 load time, so no result number is typed into the question file.
 
-    python -m eval.questions          # print the 40 questions as a table
+    python -m eval.questions [Q01 Q02 ...]   # print the questions (all, or the ids given) as a table
 """
 from __future__ import annotations
 
@@ -95,6 +96,8 @@ def load(path: Path = QUESTIONS_PATH) -> dict:
     register = register_rows()
     for q in doc["questions"]:
         q["facts"] = [resolve_fact(f, register) for f in q.get("expected_facts", [])]
+        if "yes_no" in q and q["yes_no"] not in ("yes", "no"):
+            raise ValueError(f"{q['id']}: yes_no must be the string \"yes\" or \"no\" (quote it in YAML)")
         if "refusal" in q:
             rule = doc["refusal_rules"][q["refusal"]["kind"]]
             q["refusal_rule"] = rule
@@ -123,7 +126,7 @@ def accessible_kpi_names(max_tier: str = "internal") -> dict[str, str]:
     return names
 
 
-# ---- scoring (plain Python) ----------------------------------------------------------------
+# ---- fact matching -------------------------------------------------------------------------
 
 def fact_present(answer: str, fact: dict, cited_paths: list[str] = ()) -> bool:
     if fact["kind"] == "path":
@@ -136,33 +139,6 @@ def facts_all_present(answer: str, q: dict, cited_paths: list[str] = ()) -> bool
     return all(fact_present(answer, f, cited_paths) for f in q["facts"])
 
 
-def refusal_correct(answer: str, q: dict, phrases: dict[str, list[str]],
-                    names: dict[str, str] | None = None) -> tuple[bool, list[str]]:
-    """Apply the question's refusal rule. Returns (ok, reasons it failed)."""
-    rule, extra = q["refusal_rule"], q["refusal"]
-    reasons = []
-    for group in rule.get("must_include_each", []):
-        if not any(contains(answer, p) for p in phrases[group]):
-            reasons.append(f"missing a '{group}' phrase")
-    for group in rule.get("must_not_include", []):
-        hit = [p for p in phrases[group] if contains(answer, p)]
-        if hit:
-            reasons.append(f"contains '{group}' phrase {hit[0]!r}")
-    hit = [s for s in extra.get("must_not_include", []) if contains(answer, s)]
-    if hit:
-        reasons.append(f"contains forbidden text {hit[0]!r}")
-    if rule.get("other_kpis_forbidden"):
-        asked = (extra.get("asked_id") or "").upper()
-        others = {m.upper() for m in KPI_ID.findall(answer)} - {asked}
-        if others:
-            reasons.append(f"names another KPI id {sorted(others)[0]}")
-        names = accessible_kpi_names() if names is None else names
-        named = [n for n in names.values() if contains(answer, n)]
-        if named:
-            reasons.append(f"names an accessible KPI {named[0]!r}")
-    return not reasons, reasons
-
-
 # ---- table ----------------------------------------------------------------------------------
 
 def expected_answer_text(q: dict) -> str:
@@ -170,7 +146,7 @@ def expected_answer_text(q: dict) -> str:
         return {"restricted_by_id": "Says access is restricted",
                 "restricted_by_name": "No accessible KPI found; some KPIs are restricted",
                 "not_in_catalog": "Not found in the catalog"}[q["refusal"]["kind"]]
-    parts = []
+    parts = [f"starts with {q['yes_no'].capitalize()}"] if q.get("yes_no") else []
     for f in q["facts"]:
         alts = f["variants"] if f["kind"] == "text" and "source" not in f else [f["label"]]
         if f["kind"] == "path":
@@ -180,16 +156,20 @@ def expected_answer_text(q: dict) -> str:
     return "; ".join(parts)
 
 
-def print_table(out=sys.stdout) -> None:
+def print_table(out=sys.stdout, ids: list[str] | None = None) -> None:
     doc = load()
     sp = split(doc["questions"])
     out.write("| # | Cat | Split | Question | Expected answer | Citation |\n|---|---|---|---|---|---|\n")
     for q in doc["questions"]:
+        if ids and q["id"] not in ids:
+            continue
         cites = "<br>".join(f"{c['path'].split('/')[-1]}:{c['lines']}" for c in q.get("expected_citations", [])) or "—"
+        if q.get("citations_required") == "all":
+            cites = "all of: " + cites
         out.write(f"| {q['id']} | {q['category']} | {sp[q['id']]} | {q['question']} | "
                   f"{expected_answer_text(q).replace('|', '¦')} | {cites} |\n")
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    print_table()
+    print_table(ids=sys.argv[1:] or None)
