@@ -1,7 +1,11 @@
-"""Fill the generated results block in README.md from the catalog, register and reconcile results.
+"""Fill the generated blocks in README.md. None of their figures is typed by hand.
 
-    python tools/build_readme.py           # rewrite the block between the markers
-    python tools/build_readme.py --check   # exit 1 if the block is out of date
+  results       catalog, conflicts register and reconcile results
+  mcp-example   a real explain_rule response from the MCP server code
+  eval          evaluation results from eval/results/ (saved answers, manual_review.csv)
+
+    python tools/build_readme.py           # rewrite every block between its markers
+    python tools/build_readme.py --check   # exit 1 if any block is out of date
 """
 from __future__ import annotations
 
@@ -13,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from catalog.build_catalog import load_kpis, verification_summary  # noqa: E402
 from conflicts.build_register import build, load_variants, ranked  # noqa: E402
+from eval.readme_block import render_eval, render_example  # noqa: E402
 
 README = ROOT / "README.md"
 CROSSCHECK = ROOT / "reconcile" / "results" / "legacy_crosscheck.csv"
@@ -59,23 +64,32 @@ def render() -> str:
     return "\n".join(lines)
 
 
+BLOCKS = [  # (start marker, end marker, renderer); each renderer returns its block with both markers
+    (START, END, render),
+    ("<!-- mcp-example:start -->", "<!-- mcp-example:end -->", render_example),
+    ("<!-- eval:start -->", "<!-- eval:end -->", render_eval),
+]
+
+
 def updated_readme() -> tuple[str, str]:
-    text = README.read_text(encoding="utf-8")
-    head, rest = text.split(START, 1)
-    _, tail = rest.split(END, 1)
-    return text, head + render() + tail
+    text = new = README.read_text(encoding="utf-8")
+    for start, end, renderer in BLOCKS:
+        head, rest = new.split(start, 1)
+        _, tail = rest.split(end, 1)
+        new = head + renderer() + tail
+    return text, new
 
 
 def main() -> int:
     current, new = updated_readme()
     if "--check" in sys.argv:
         if current != new:
-            print("README results block is out of date. Run python tools/build_readme.py", file=sys.stderr)
+            print("README generated blocks are out of date. Run python tools/build_readme.py", file=sys.stderr)
             return 1
-        print("README results block is up to date")
+        print("README generated blocks are up to date")
         return 0
     README.write_text(new, encoding="utf-8", newline="\n")
-    print("README results block updated")
+    print("README generated blocks updated")
     return 0
 
 

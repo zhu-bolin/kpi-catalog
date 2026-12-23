@@ -1,6 +1,7 @@
 import csv
+import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePath
 
 import pytest
 import yaml
@@ -31,3 +32,22 @@ def data_dir() -> Path:
     if missing:
         pytest.skip(f"Olist CSVs not available in {d} (set OLIST_DATA_DIR); missing {len(missing)} files")
     return d
+
+
+_REAL_POPEN = subprocess.Popen
+
+
+class _NoModelPopen(_REAL_POPEN):
+    """subprocess.Popen that refuses to start the Claude Code CLI, so no test can call a model."""
+
+    def __init__(self, args, *a, **kw):
+        argv0 = args.split()[0] if isinstance(args, str) and args.split() else (args[0] if args else "")
+        if PurePath(str(argv0)).stem.lower() == "claude":
+            raise RuntimeError("tests must not call a model: a `claude` subprocess was blocked")
+        super().__init__(args, *a, **kw)
+
+
+@pytest.fixture(autouse=True)
+def no_model_calls(monkeypatch):
+    """Every test runs without a model: the evaluation's only model access is the `claude` CLI."""
+    monkeypatch.setattr(subprocess, "Popen", _NoModelPopen)

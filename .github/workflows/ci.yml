@@ -20,8 +20,20 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      # The Olist CSVs are not in the repo (CC BY-NC-SA 4.0), so the two tests that
-      # rebuild results from raw data skip. Everything else, including schema, citations,
-      # conflict coverage and generated-file freshness, runs against committed files.
-      - name: Run tests
-        run: pytest -rs
+      # No model is called anywhere in CI. The MCP server is tested in memory, the scorer and
+      # reports run on the saved answers in eval/results/, and tests/conftest.py makes any
+      # `claude` subprocess fail. The Olist CSVs are not in the repo (CC BY-NC-SA 4.0), so the
+      # tests that rebuild results from raw data skip; everything else runs on committed files.
+      - name: README generated blocks are up to date
+        run: python tools/build_readme.py --check
+
+      - name: MCP server tests
+        run: pytest -rs tests/test_mcp_server.py
+
+      - name: Scoring and evaluation tests
+        run: pytest -rs tests/test_scoring.py tests/test_questions.py tests/test_eval_report.py
+
+      - name: Catalog, conflicts and reconcile tests
+        run: >
+          pytest -rs --ignore=tests/test_mcp_server.py --ignore=tests/test_scoring.py
+          --ignore=tests/test_questions.py --ignore=tests/test_eval_report.py
