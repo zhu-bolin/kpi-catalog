@@ -99,7 +99,8 @@ def test_readme_eval_section_states_no_numbers_outside_generated_blocks():
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     section = text.split("## Ask the catalog (MCP server)", 1)[1].split("\n## ", 1)[0]
     for start, end in [("<!-- mcp-example:start -->", "<!-- mcp-example:end -->"),
-                       ("<!-- eval:start -->", "<!-- eval:end -->")]:
+                       ("<!-- eval:start -->", "<!-- eval:end -->"),
+                       ("<!-- eval-v2:start -->", "<!-- eval-v2:end -->")]:
         head, rest = section.split(start, 1)
         section = head + rest.split(end, 1)[1]
     section = re.sub(r"```.*?```", "", section, flags=re.S)       # install commands
