@@ -48,6 +48,19 @@ cross-team disagreement. They are labelled as simulated everywhere. See
 Every figure above is generated from `reconcile/results/` by `tools/build_readme.py`. None
 are typed by hand, and a test fails if this block goes stale.
 
+Late orders show how this happens. Three reports count them in the same data:
+
+- The pipeline compares calendar dates and gets 6,491.
+- The simulated Ops report compares exact times and gets 7,826. That adds 1,292 orders that arrived
+  on the promised day, because the promise is stored as midnight, and 43 that took over 120 days,
+  which the pipeline rejects as bad data.
+- The simulated Customer Service report gets 9,563. It adds 1,737 orders that were past their
+  promised date and never marked delivered.
+
+The orders are real. The two team reports are not. The totals are conflicts
+[C-04](conflicts/conflicts_register.md#c-04) and [C-05](conflicts/conflicts_register.md#c-05), and the
+parts are worked out from the diagnostic variants in `reconcile/results/variants.csv`.
+
 One conflict is **inside the real legacy code**, not a simulated one. The legacy pipeline's
 `report.py` computes "average promised days" as an unweighted mean of two group averages,
 while its own SQL views and Power BI measure weight by shipment ([C-07](conflicts/conflicts_register.md#c-07)).
