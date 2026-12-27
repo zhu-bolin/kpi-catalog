@@ -227,9 +227,13 @@ Counts are over all 3 runs (questions × runs). The final test run used commit `
 
 <!-- eval:end -->
 
-#### A second scorer that accepts other wording
+#### A second scorer, written after the answers were read
 
-The scorer above looks for exact words, so it fails some right answers. Version 2
+**This isn't a new test result, and the model did no better.** The answers below are the same ones.
+Only the scoring rules changed, on December 27, 2026, after the test answers had been read, so the
+first scorer's numbers stay the official ones.
+
+The first scorer looks for exact words, so it fails some right answers. Version 2
 ([eval/scoring_v2.py](eval/scoring_v2.py)) also accepts plain synonyms, listed with examples in
 [eval/wording_v2.yaml](eval/wording_v2.yaml). It widens the facts for which the first scorer takes
 one everyday word and nothing else. Names, numbers, yes/no openings, forbidden phrases and
@@ -249,10 +253,8 @@ Version 2 accepts other words for 12 facts and for saying that nothing was found
 
 <!-- eval-v2:end -->
 
-**This isn't a new test result.** Version 2 was written with Claude on December 27, 2026, after the test
-answers had been read, so the first scorer's numbers stay the official ones. What it does show is
-that on the test set every failed answer and refusal came down to wording. The failed citations
-didn't, and they still fail.
+What this shows is that on the test set every failed answer and refusal came down to wording. The
+failed citations didn't, and they still fail. Version 2 was written with Claude.
 
 `python -m eval.scoring_v2` scores the saved answers again without calling a model.
 
