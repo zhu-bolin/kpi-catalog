@@ -6,7 +6,7 @@ far apart are they?
 This repo is a worked example of building an **enterprise KPI catalog** from legacy report
 logic. It does six things:
 - extracts KPI definitions from SQL views, Python ETL and Power BI DAX with Claude Code;
-- verifies them against the legacy system's own output;
+- verifies each one, against the legacy system's own output or with a second implementation;
 - keeps an audit trail;
 - measures every conflicting calculation side by side in a conflicts register;
 - writes the procedure down so a data steward can repeat it on the next report domain;
@@ -16,8 +16,8 @@ logic. It does six things:
 The source material is my earlier project, [Last-Mile Delivery Performance Pipeline](https://github.com/zhu-bolin/delivery-performance-pipeline)
 (public Olist e-commerce data, Python ETL, SQL Server views, Power BI). The files used are
 copied unmodified into [sources/](sources/README.md). Four
-**SIMULATED** team reports (Ops, Finance, Sales, Customer Service) were added to imitate
-cross-team disagreement. They are labelled as simulated everywhere. See
+**SIMULATED** team reports (Ops, Finance, Sales, Customer Service), written by Claude Code, were
+added to imitate cross-team disagreement. They are labelled as simulated everywhere. See
 [Limitations](#limitations).
 
 ## Results
@@ -337,6 +337,10 @@ redistributing them. `reconcile/results/` holds only aggregates.
   checks: a rerun of the legacy logic compared with the legacy pipeline's own output (its
   SQLite build and `findings.json`), and an independent re-implementation in pandas that
   never reads the DuckDB code. `verification_method` in each KPI says which.
+- **One author for the simulated side.** Claude Code wrote the simulated reports, the DuckDB
+  translation and the pandas check, so a misreading shared by all three would not show up. The
+  reports' own README says "I wrote them". That line is wrong, but the file can't change: the
+  evaluation compares two server versions on the same files, and a test enforces it.
 - **Public Olist data, one marketplace.** It is not an ERP. There is no general ledger,
   revenue recognition, refunds or settlements, so "GMV" here is order value, not booked
   revenue.
