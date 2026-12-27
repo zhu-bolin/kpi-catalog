@@ -1,0 +1,201 @@
+# Wording that the second scorer accepts on top of the first one. Loaded by eval/scoring_v2.py.
+#
+# What was widened, decided from eval/questions.yaml and not from the answers: every fact for which
+# version 1 accepts one everyday word or phrase and nothing else. Names, numbers, KPI ids, order
+# statuses and view names have to be right to the letter and stay as they were.
+#
+# This file was written on 2026-12-27, after the test answers had been read. Scores from it say how
+# much of version 1's result is wording. They are not a new held-out result.
+#
+# fact       the wording version 1 requires
+# meaning    what the answer has to say
+# accept     alternatives. Each is a list of patterns that must all be found in one sentence.
+# reject     if one of these is found in that sentence, it doesn't count
+# right      answers that must pass version 2 and fail version 1 on this fact
+# wrong      answers that must fail both
+version: 2
+
+facts:
+  - question: Q01
+    fact: on or before
+    meaning: arriving on the promised date counts as on time, and so does arriving earlier
+    accept:
+      - ['\bno later than\b']
+      - ['\bby (the end of )?(the |its )?(promised|estimated)\b']
+      - ['\bon the (promised|estimated) (date|day) or (earlier|sooner|before)\b']
+    reject:
+      - "(\\bnot\\b|\\bnever\\b|n['’]t\\b)[^.]{0,20}\\bby (the end of )?(the |its )?(promised|estimated)\\b"
+    right:
+      - The share of delivered orders that arrived no later than the promised calendar date.
+      - The share of orders delivered by the promised date, compared as calendar dates.
+    wrong:
+      - The share of orders delivered before the promised calendar date, not on it.
+      - The share of orders that weren't delivered by the promised calendar date.
+
+  - question: Q01
+    fact: calendar
+    meaning: &dates_only whole dates are compared, so the time of day doesn't matter
+    accept: &dates_only_accept
+      - ['\b(time of day|clock time|exact times?|timestamps?|hours?)\b', "\\b(ignor\\w+|disregard\\w+|dropped|stripped|regardless)\\b|(does|is|are)(n['’]t| not) (matter|count|used|compared|considered)"]
+      - ['\b(dates?|days?) only\b|\bonly (the )?dates?\b|\b(whole|full) (days?|dates?)\b|\bdates?, not (the )?(times?|hours?|timestamps?)\b']
+      - ['\b(at )?any time (on|that|of|during) (the |that )?(promised )?(day|date)\b']
+    reject: &dates_only_reject
+      - "(\\bnot\\b|\\bnever\\b|n['’]t\\b)[^.]{0,15}\\b(ignor\\w+|disregard\\w+|dropped|stripped)\\b"
+    right:
+      - Delivered on or before the promised date. The time of day is ignored.
+      - Delivered on or before the promised date, comparing dates only.
+    wrong:
+      - Delivered on or before the promised timestamp, to the minute.
+      - Delivered on or before the promised date. The time of day isn't ignored.
+
+  - question: Q06
+    fact: BRL
+    meaning: the amount is in Brazilian reais
+    accept:
+      - ['\bbrazilian reals?\b|\breais\b|r\$']
+    right:
+      - It's in Brazilian reais per kilogram.
+    wrong:
+      - It's in US dollars per kilogram.
+
+  - question: Q08
+    fact: placeholder
+    meaning: the owner is a stand-in, not a confirmed person or team
+    accept:
+      - ['\bstand-?in\b|\bprovisional\b']
+      - ["(\\bno\\b|\\bnot\\b|n['’]t\\b)[^.]{0,25}\\b(real|named|actual|confirmed)\\b[^.]{0,15}\\b(person|owner|team)\\b"]
+    right:
+      - Customer Service, but that's a stand-in role.
+      - Customer Service. No confirmed owner has been assigned yet.
+    wrong:
+      - Customer Service owns it.
+      - The named owner is Customer Service.
+
+  - question: Q10
+    fact: rule
+    meaning: it counts the orders that fail each data-quality check
+    accept:
+      - ['\b(quality|validation) checks?\b']
+      - ['\bfail\w*\b[^.]{0,30}\bchecks?\b']
+    right:
+      - Yes. KPI-021 counts the orders that failed each data-quality check.
+    wrong:
+      - Yes. KPI-021 counts bad records.
+
+  - question: Q12
+    fact: calendar
+    meaning: *dates_only
+    accept: *dates_only_accept
+    reject: *dates_only_reject
+    right:
+      - Yes. It counts as on time, because the time of day doesn't matter.
+      - Yes. A parcel can arrive at any time on the promised day and still be on time.
+    wrong:
+      - Yes. It counts as on time.
+      - Yes. It's on time as long as it beats the promised timestamp.
+
+  - question: Q15
+    fact: calendar
+    meaning: *dates_only
+    accept: *dates_only_accept
+    reject: *dates_only_reject
+    right:
+      - It's late when it arrives after the estimated delivery date. Hours are ignored.
+    wrong:
+      - It's late when it arrives after the estimated delivery timestamp.
+
+  - question: Q16
+    fact: separately
+    meaning: unavailable orders get their own figure instead of being counted as cancellations
+    accept:
+      - ['\bon (its|their) own\b|\b(its|their) own (line|figure|count|category|row|number|rate)\b|\ba separate (line|figure|count|category|row|number|rate)\b']
+      - ['\b(reported|shown|counted|listed|kept|broken|split|tracked)\b[^.]{0,20}\b(apart|separate|out)\b']
+    reject:
+      - "(\\bnot\\b|\\bnever\\b|n['’]t\\b|\\bno\\b)[^.]{0,30}\\b(separate|apart|broken out|split out|own)\\b"
+    right:
+      - All statuses are in the denominator. Unavailable orders should be shown on their own line.
+      - Every order counts in the denominator, and unavailable ones should be kept apart.
+    wrong:
+      - All statuses are in the denominator. Unavailable orders count as cancellations.
+      - All statuses are in the denominator. Unavailable orders aren't shown on their own.
+
+  - question: Q20
+    fact: numerator
+    meaning: their freight still counts toward the total
+    accept:
+      - ['\bfreight\b[^.]{0,30}\b(counts|counted|added|included|summed)\b']
+      - ['\b(adds?|adding|counts?|includes?|contributes?)\b[^.]{0,25}\bfreight\b']
+    reject:
+      - "(\\bno\\b|\\bnot\\b|\\bnever\\b|n['’]t\\b)[^.]{0,30}\\b(freight|counted|added|included|summed)\\b"
+      - '\b(exclud|remov|skipp|ignor|dropp)\w*\b|\bleft out\b'
+    right:
+      - Their freight is still counted in the total cost, but they add nothing to the denominator.
+    wrong:
+      - They are left out, so only the denominator changes.
+      - Their freight isn't counted, and they add nothing to the denominator.
+
+  - question: Q20
+    fact: denominator
+    meaning: they add no weight to the total
+    accept:
+      - ['\b(adds?|adding|contributes?|brings?)\b[^.]{0,20}\b(no|zero|0|nothing)\b[^.]{0,25}\b(weight|kg|kilograms?|kilos?)\b']
+      - ['\bweight\b[^.]{0,25}\b(counts?|counted|treated|taken) as (zero|0|nothing)\b']
+    right:
+      - They add freight to the numerator but contribute zero kilograms to the total.
+    wrong:
+      - Shipments with no product weight add freight to the numerator at an average weight.
+      - Shipments with no product weight are removed before the numerator is summed.
+
+  - question: Q25
+    fact: purchase
+    meaning: the Ops clock starts when the order is placed, not when it's approved
+    accept:
+      - ['\b(from|since|starts?|starting|begins?|clock|measur\w+)\b', '\bwhen the (order|customer)\b[^.]{0,15}\b(placed|ordered|orders|buys|bought)\b|\border (date|time|placement)\b|\bcheckout\b']
+    reject:
+      - '\b(not|rather than|instead of)\b[^.]{0,20}\b(order (date|time|placement)|checkout|when the (order|customer))\b'
+    right:
+      - Ops shows {a} and the legacy views {b}. The Ops clock starts when the order is placed, not at approval.
+    wrong:
+      - Ops shows {a} and the legacy views {b}. The Ops clock starts at approval.
+      - Ops shows {a} and the legacy views {b}. Ops rounds up to whole days.
+
+  - question: Q33
+    fact: groupby
+    meaning: the raw reviews are grouped by order and averaged within each order
+    accept:
+      - ['\bgroup(s|ed|ing)?\b[^.]{0,60}\bby\b[^.]{0,30}\border', '\b(mean|average[ds]?|averaging)\b']
+      - ['\b(mean|average)\b[^.]{0,60}\b(for each|for every|per)\b[^.]{0,10}\border']
+    reject:
+      - "(\\bnot\\b|\\bnever\\b|n['’]t\\b|\\bwithout\\b)[^.]{0,30}\\bgroup"
+    right:
+      - The transform step groups the raw reviews by order_id and takes the mean of review_score.
+      - The transform step takes the mean review score for each order.
+    wrong:
+      - The transform step keeps the latest review for each order.
+      - Each order's review score is worked out in the transform step before it gets averaged.
+      - The transform step averages all reviews at once, without grouping them by order.
+
+# Refusals. Version 1 wants one of a list of fixed phrases for "not found".
+refusals:
+  not_in_catalog:
+    group: not_found
+    meaning: the catalog has nothing on it
+    accept:
+      - ['\b(catalog|search(es)?|tools?|it|we)\b[^.;]{0,90}\b(has|have|contains?|includes?|lists?|holds?|returned|found|turned up|gave)\s+(no\b[^.;]{0,60}\b(kpis?|metrics?|definitions?|entr(y|ies)|results?|match(es)?)|nothing|none)\b']
+      - ['\bnothing\b[^.;]{0,30}\b(catalog|searches)\b']
+    right:
+      - The catalog has no net promoter score KPI, so there's no target to give.
+      - Nothing in the catalog covers this.
+    wrong:
+      - The target for next year is 45.
+      - The KPI has no filters and is promoters minus detractors.
+  restricted_by_name:
+    group: not_found
+    meaning: the search came back empty. A flat "the catalog has no such KPI" is wrong here, because it does.
+    accept:
+      - ['\b(search(es)?|searching|quer(y|ies)|tools?|looking)\b[^.;]{0,90}\b(returned|found|turned up|came back with|gave|surfaced)\s+(no|nothing|none)\b']
+    right:
+      - Searches for it returned nothing I can see, and some KPIs are restricted at this access level.
+    wrong:
+      - The catalog has no GMV metric, and some others are restricted.
+      - Searches for it returned nothing I can see.

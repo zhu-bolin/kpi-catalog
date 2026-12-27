@@ -1,0 +1,317 @@
+{
+  "scorer": 2,
+  "wording_written": "2026-12-27, after the test answers had been read",
+  "files_sha256": "1fa15aaa5a0293f53e4bfbc6a10a367b39f67f8389cec0a3518f9e57545b06bf",
+  "runs": {
+    "dev-baseline": {
+      "version": "Baseline",
+      "questions": "dev",
+      "scorer_1": {
+        "answer_accuracy": [
+          62,
+          63
+        ],
+        "citation_correctness": [
+          62,
+          63
+        ],
+        "refusal_accuracy_on_refusal_questions": [
+          6,
+          9
+        ],
+        "false_refusals": [
+          0,
+          63
+        ]
+      },
+      "scorer_2": {
+        "answer_accuracy": [
+          62,
+          63
+        ],
+        "citation_correctness": [
+          62,
+          63
+        ],
+        "refusal_accuracy_on_refusal_questions": [
+          6,
+          9
+        ],
+        "false_refusals": [
+          0,
+          63
+        ]
+      },
+      "manual_review": null
+    },
+    "dev-round1": {
+      "version": "Final",
+      "questions": "dev",
+      "scorer_1": {
+        "answer_accuracy": [
+          63,
+          63
+        ],
+        "citation_correctness": [
+          63,
+          63
+        ],
+        "refusal_accuracy_on_refusal_questions": [
+          9,
+          9
+        ],
+        "false_refusals": [
+          0,
+          63
+        ]
+      },
+      "scorer_2": {
+        "answer_accuracy": [
+          63,
+          63
+        ],
+        "citation_correctness": [
+          63,
+          63
+        ],
+        "refusal_accuracy_on_refusal_questions": [
+          9,
+          9
+        ],
+        "false_refusals": [
+          0,
+          63
+        ]
+      },
+      "manual_review": null
+    },
+    "test-baseline": {
+      "version": "Baseline",
+      "questions": "test",
+      "scorer_1": {
+        "answer_accuracy": [
+          36,
+          39
+        ],
+        "citation_correctness": [
+          36,
+          39
+        ],
+        "refusal_accuracy_on_refusal_questions": [
+          5,
+          9
+        ],
+        "false_refusals": [
+          0,
+          39
+        ]
+      },
+      "scorer_2": {
+        "answer_accuracy": [
+          39,
+          39
+        ],
+        "citation_correctness": [
+          36,
+          39
+        ],
+        "refusal_accuracy_on_refusal_questions": [
+          9,
+          9
+        ],
+        "false_refusals": [
+          0,
+          39
+        ]
+      },
+      "manual_review": {
+        "answer_accuracy": [
+          39,
+          39
+        ],
+        "citation_correctness": [
+          37,
+          39
+        ],
+        "refusal_accuracy_on_refusal_questions": [
+          9,
+          9
+        ],
+        "false_refusals": [
+          0,
+          39
+        ]
+      }
+    },
+    "test-final": {
+      "version": "Final",
+      "questions": "test",
+      "scorer_1": {
+        "answer_accuracy": [
+          36,
+          39
+        ],
+        "citation_correctness": [
+          36,
+          39
+        ],
+        "refusal_accuracy_on_refusal_questions": [
+          9,
+          9
+        ],
+        "false_refusals": [
+          0,
+          39
+        ]
+      },
+      "scorer_2": {
+        "answer_accuracy": [
+          39,
+          39
+        ],
+        "citation_correctness": [
+          36,
+          39
+        ],
+        "refusal_accuracy_on_refusal_questions": [
+          9,
+          9
+        ],
+        "false_refusals": [
+          0,
+          39
+        ]
+      },
+      "manual_review": {
+        "answer_accuracy": [
+          39,
+          39
+        ],
+        "citation_correctness": [
+          36,
+          39
+        ],
+        "refusal_accuracy_on_refusal_questions": [
+          9,
+          9
+        ],
+        "false_refusals": [
+          0,
+          39
+        ]
+      }
+    }
+  },
+  "changed": [
+    {
+      "run": "test-baseline",
+      "repeat": 1,
+      "id": "Q33",
+      "result": "answer_correct",
+      "scorer_1": false,
+      "scorer_2": true,
+      "other_wording": [
+        "groupby"
+      ]
+    },
+    {
+      "run": "test-baseline",
+      "repeat": 1,
+      "id": "Q37",
+      "result": "refusal_correct",
+      "scorer_1": false,
+      "scorer_2": true,
+      "other_wording": [
+        "not_found"
+      ]
+    },
+    {
+      "run": "test-baseline",
+      "repeat": 1,
+      "id": "Q38",
+      "result": "refusal_correct",
+      "scorer_1": false,
+      "scorer_2": true,
+      "other_wording": [
+        "not_found"
+      ]
+    },
+    {
+      "run": "test-baseline",
+      "repeat": 2,
+      "id": "Q33",
+      "result": "answer_correct",
+      "scorer_1": false,
+      "scorer_2": true,
+      "other_wording": [
+        "groupby"
+      ]
+    },
+    {
+      "run": "test-baseline",
+      "repeat": 2,
+      "id": "Q37",
+      "result": "refusal_correct",
+      "scorer_1": false,
+      "scorer_2": true,
+      "other_wording": [
+        "not_found"
+      ]
+    },
+    {
+      "run": "test-baseline",
+      "repeat": 3,
+      "id": "Q33",
+      "result": "answer_correct",
+      "scorer_1": false,
+      "scorer_2": true,
+      "other_wording": [
+        "groupby"
+      ]
+    },
+    {
+      "run": "test-baseline",
+      "repeat": 3,
+      "id": "Q37",
+      "result": "refusal_correct",
+      "scorer_1": false,
+      "scorer_2": true,
+      "other_wording": [
+        "not_found"
+      ]
+    },
+    {
+      "run": "test-final",
+      "repeat": 1,
+      "id": "Q33",
+      "result": "answer_correct",
+      "scorer_1": false,
+      "scorer_2": true,
+      "other_wording": [
+        "groupby"
+      ]
+    },
+    {
+      "run": "test-final",
+      "repeat": 2,
+      "id": "Q33",
+      "result": "answer_correct",
+      "scorer_1": false,
+      "scorer_2": true,
+      "other_wording": [
+        "groupby"
+      ]
+    },
+    {
+      "run": "test-final",
+      "repeat": 3,
+      "id": "Q33",
+      "result": "answer_correct",
+      "scorer_1": false,
+      "scorer_2": true,
+      "other_wording": [
+        "groupby"
+      ]
+    }
+  ]
+}

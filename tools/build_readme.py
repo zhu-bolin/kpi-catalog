@@ -3,6 +3,7 @@
   results       catalog, conflicts register and reconcile results
   mcp-example   a real explain_rule response from the MCP server code
   eval          evaluation results from eval/results/ (saved answers, manual_review.csv)
+  eval-v2       the same answers under the second scorer, from eval/results_v2/
 
     python tools/build_readme.py           # rewrite every block between its markers
     python tools/build_readme.py --check   # exit 1 if any block is out of date
@@ -18,6 +19,7 @@ sys.path.insert(0, str(ROOT))
 from catalog.build_catalog import load_kpis, verification_summary  # noqa: E402
 from conflicts.build_register import build, load_variants, ranked  # noqa: E402
 from eval.readme_block import render_eval, render_example  # noqa: E402
+from eval.scoring_v2 import render_readme as render_eval_v2  # noqa: E402
 
 README = ROOT / "README.md"
 CROSSCHECK = ROOT / "reconcile" / "results" / "legacy_crosscheck.csv"
@@ -68,6 +70,7 @@ BLOCKS = [  # (start marker, end marker, renderer); each renderer returns its bl
     (START, END, render),
     ("<!-- mcp-example:start -->", "<!-- mcp-example:end -->", render_example),
     ("<!-- eval:start -->", "<!-- eval:end -->", render_eval),
+    ("<!-- eval-v2:start -->", "<!-- eval-v2:end -->", render_eval_v2),
 ]
 
 
